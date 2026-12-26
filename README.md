@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo/fyxjn.svg" alt="FyxJn logo" width="160">
+</p>
+
 # NyxJ Engine
 
 > *NyxJ is not just a parser: it is an architecture for silence and speed in a world saturated with data.*
