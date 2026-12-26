@@ -1,68 +1,68 @@
-/* Internal definition of nyxj_app, shared by the networking sources. */
-#ifndef NYXJ_APP_INTERNAL_H
-#define NYXJ_APP_INTERNAL_H
+/* Internal definition of fyxjn_app, shared by the networking sources. */
+#ifndef FYXJN_APP_INTERNAL_H
+#define FYXJN_APP_INTERNAL_H
 
 #include "../../vendor/mongoose/mongoose.h"
 
-#include "../../include/nyxj_http.h"
-#include "../../include/nyxj_log.h"
-#include "../../include/nyxj_plugin.h"
+#include "../../include/fyxjn_http.h"
+#include "../../include/fyxjn_log.h"
+#include "../../include/fyxjn_plugin.h"
 #include "../common/thread.h"
 
 typedef struct {
     char* method;
     char* pattern;
-    nyxj_handler h;
+    fyxjn_handler h;
     void* user;
     unsigned flags;
     char* summary;
     char* description;
     char* tag;
-    nyxj_value* request_schema;
-    nyxj_value* response_schema;
-} nyxj_route;
+    fyxjn_value* request_schema;
+    fyxjn_value* response_schema;
+} fyxjn_route;
 
 typedef struct {
-    nyxj_middleware fn;
+    fyxjn_middleware fn;
     void* user;
-} nyxj_mw;
+} fyxjn_mw;
 
-typedef struct nyxj_job {
-    nyxj_app* app;
+typedef struct fyxjn_job {
+    fyxjn_app* app;
     unsigned long conn_id;
-    nyxj_handler h;
-    nyxj_request req;
-    nyxj_response res;
+    fyxjn_handler h;
+    fyxjn_request req;
+    fyxjn_response res;
     uint64_t start_ns;
     bool head;
     bool close_after;
-    struct nyxj_job* next;
-} nyxj_job;
+    struct fyxjn_job* next;
+} fyxjn_job;
 
 typedef struct {
     void* lib;
     char* path;
-    const nyxj_plugin_meta* meta;
-    nyxj_plugin_shutdown_fn shutdown;
-} nyxj_plugin_slot;
+    const fyxjn_plugin_meta* meta;
+    fyxjn_plugin_shutdown_fn shutdown;
+} fyxjn_plugin_slot;
 
 typedef struct {
-    nyxj_app* app;
-    nyxj_timer_fn fn;
+    fyxjn_app* app;
+    fyxjn_timer_fn fn;
     void* user;
-} nyxj_timer_slot;
+} fyxjn_timer_slot;
 
-#define NYXJ_RATE_SLOTS 4096
-#define NYXJ_RATE_PROBE 8
+#define FYXJN_RATE_SLOTS 4096
+#define FYXJN_RATE_PROBE 8
 
 typedef struct {
     uint64_t hash;    /* 0 = empty slot */
     double tokens;
     uint64_t last_ms;
-} nyxj_rate_slot;
+} fyxjn_rate_slot;
 
-struct nyxj_app {
-    nyxj_app_config cfg;
+struct fyxjn_app {
+    fyxjn_app_config cfg;
     char* listen_url;
     char* title;
     char* description;
@@ -74,21 +74,21 @@ struct nyxj_app {
     volatile int stop;
     uint64_t start_ms;
 
-    nyxj_route* routes;
+    fyxjn_route* routes;
     int nroutes, route_cap;
-    nyxj_mw* mws;
+    fyxjn_mw* mws;
     int nmws;
-    nyxj_handler fallback;
+    fyxjn_handler fallback;
     void* fallback_user;
     unsigned fallback_flags;
 
-    nyxj_pool* pool;
-    nyxj_kv* kv;
-    nyxj_metrics* metrics;
+    fyxjn_pool* pool;
+    fyxjn_kv* kv;
+    fyxjn_metrics* metrics;
 
-    nyxj_mutex done_lock;
-    nyxj_job* done_head;
-    nyxj_job* done_tail;
+    fyxjn_mutex done_lock;
+    fyxjn_job* done_head;
+    fyxjn_job* done_tail;
 
     bool tls;
     char* tls_cert;
@@ -99,35 +99,35 @@ struct nyxj_app {
     int eco_level;
     int eco_calm_samples;
 
-    nyxj_plugin_slot* plugins;
+    fyxjn_plugin_slot* plugins;
     int nplugins;
-    nyxj_timer_slot* timers[32];
+    fyxjn_timer_slot* timers[32];
     int ntimers;
 
-    nyxj_host_api host_api;
-    void* cluster;  /* nyxj_cluster*, stopped on destroy */
+    fyxjn_host_api host_api;
+    void* cluster;  /* fyxjn_cluster*, stopped on destroy */
     void* proxy;    /* Safe-Gate proxy state */
 
-    nyxj_metric* m_inflight;
-    nyxj_metric* m_duration;
-    nyxj_metric* m_rejected;
-    nyxj_metric* m_parse_errors;
-    nyxj_metric* m_parse_duration;
-    nyxj_metric* m_parsed_bytes;
-    nyxj_metric* m_rate_limited;
-    nyxj_rate_slot* rate; /* Token buckets, event-loop thread only */
+    fyxjn_metric* m_inflight;
+    fyxjn_metric* m_duration;
+    fyxjn_metric* m_rejected;
+    fyxjn_metric* m_parse_errors;
+    fyxjn_metric* m_parse_duration;
+    fyxjn_metric* m_parsed_bytes;
+    fyxjn_metric* m_rate_limited;
+    fyxjn_rate_slot* rate; /* Token buckets, event-loop thread only */
 };
 
-/* Mongoose logs follow the NyxJ level: debug traces only at TRACE, errors otherwise. */
-static inline void nyxj_sync_mg_log(void) {
-    nyxj_log_level l = nyxj_log_get_level();
-    mg_log_set(l <= NYXJ_LOG_TRACE ? MG_LL_DEBUG : l <= NYXJ_LOG_ERROR ? MG_LL_ERROR : MG_LL_NONE);
+/* Mongoose logs follow the FyxJn level: debug traces only at TRACE, errors otherwise. */
+static inline void fyxjn_sync_mg_log(void) {
+    fyxjn_log_level l = fyxjn_log_get_level();
+    mg_log_set(l <= FYXJN_LOG_TRACE ? MG_LL_DEBUG : l <= FYXJN_LOG_ERROR ? MG_LL_ERROR : MG_LL_NONE);
 }
 
 /* Implemented in plugin.c / cluster.c, used by app.c */
-void nyxj_plugins_unload(nyxj_app* app);
-void nyxj_host_api_init(nyxj_app* app);
-void nyxj_cluster_free_internal(void* cluster);
-void nyxj_proxy_free_internal(void* proxy);
+void fyxjn_plugins_unload(fyxjn_app* app);
+void fyxjn_host_api_init(fyxjn_app* app);
+void fyxjn_cluster_free_internal(void* cluster);
+void fyxjn_proxy_free_internal(void* proxy);
 
 #endif

@@ -13,10 +13,10 @@
  * loop, so it is safe to use from any thread (including pool workers). */
 
 typedef struct {
-    const nyxj_http_options* o;
+    const fyxjn_http_options* o;
     const char* method;
-    nyxj_http_response* resp;
-    nyxj_error* err;
+    fyxjn_http_response* resp;
+    fyxjn_error* err;
     char* ca;
     size_t ca_len;
     bool done;
@@ -46,8 +46,8 @@ static void client_fn(struct mg_connection* c, int ev, void* ev_data) {
         }
         struct mg_str host = url_authority(st->o->url);
         const char* uri = mg_url_uri(st->o->url);
-        mg_printf(c, "%s %s HTTP/1.1\r\nHost: %.*s\r\nConnection: close\r\nUser-Agent: NyxJ/%s\r\nAccept: */*\r\n",
-                  st->method, uri && *uri ? uri : "/", (int)host.len, host.buf, NYXJ_VERSION);
+        mg_printf(c, "%s %s HTTP/1.1\r\nHost: %.*s\r\nConnection: close\r\nUser-Agent: FyxJn/%s\r\nAccept: */*\r\n",
+                  st->method, uri && *uri ? uri : "/", (int)host.len, host.buf, FYXJN_VERSION);
         bool has_body = st->o->body_len > 0 || strcmp(st->method, "POST") == 0 || strcmp(st->method, "PUT") == 0 ||
                         strcmp(st->method, "PATCH") == 0;
         if (has_body)
@@ -62,33 +62,33 @@ static void client_fn(struct mg_connection* c, int ev, void* ev_data) {
         const char* he = hm->head.buf + hm->head.len;
         const char* nl = memchr(hs, '\n', (size_t)(he - hs));
         if (nl) hs = nl + 1;
-        st->resp->headers = nyxj_strndup(hs, (size_t)(he - hs));
-        st->resp->body = nyxj_strndup(hm->body.buf, hm->body.len);
+        st->resp->headers = fyxjn_strndup(hs, (size_t)(he - hs));
+        st->resp->body = fyxjn_strndup(hm->body.buf, hm->body.len);
         st->resp->body_len = hm->body.len;
-        if (!st->resp->headers || !st->resp->body) nyxj_error_set(st->err, NYXJ_ERR_OUT_OF_MEMORY, NULL);
+        if (!st->resp->headers || !st->resp->body) fyxjn_error_set(st->err, FYXJN_ERR_OUT_OF_MEMORY, NULL);
         st->done = true;
         c->is_draining = 1;
     } else if (ev == MG_EV_ERROR) {
         if (!st->done) {
             const char* msg = ev_data ? (const char*)ev_data : "connection error";
             bool tls = strstr(msg, "TLS") || strstr(msg, "tls") || strstr(msg, "cert");
-            nyxj_error_set(st->err, tls ? NYXJ_ERR_TLS : NYXJ_ERR_NETWORK, "%s", msg);
+            fyxjn_error_set(st->err, tls ? FYXJN_ERR_TLS : FYXJN_ERR_NETWORK, "%s", msg);
         }
         st->done = true;
     } else if (ev == MG_EV_CLOSE) {
-        if (!st->done) nyxj_error_set(st->err, NYXJ_ERR_NETWORK, "connection closed before a response was received");
+        if (!st->done) fyxjn_error_set(st->err, FYXJN_ERR_NETWORK, "connection closed before a response was received");
         st->done = true;
     }
 }
 
-bool nyxj_http_request(const nyxj_http_options* o, nyxj_http_response* resp, nyxj_error* err) {
-    nyxj_error local;
+bool fyxjn_http_request(const fyxjn_http_options* o, fyxjn_http_response* resp, fyxjn_error* err) {
+    fyxjn_error local;
     if (!err) err = &local;
-    nyxj_error_clear(err);
+    fyxjn_error_clear(err);
     if (resp) memset(resp, 0, sizeof(*resp));
-    if (!o || !o->url || !resp) { nyxj_error_set(err, NYXJ_ERR_NULL_INPUT, NULL); return false; }
+    if (!o || !o->url || !resp) { fyxjn_error_set(err, FYXJN_ERR_NULL_INPUT, NULL); return false; }
     if (strncmp(o->url, "http://", 7) != 0 && strncmp(o->url, "https://", 8) != 0) {
-        nyxj_error_set(err, NYXJ_ERR_INVALID_ARGUMENT, "URL must start with http:// or https://");
+        fyxjn_error_set(err, FYXJN_ERR_INVALID_ARGUMENT, "URL must start with http:// or https://");
         return false;
     }
     client_state st;
@@ -98,45 +98,45 @@ bool nyxj_http_request(const nyxj_http_options* o, nyxj_http_response* resp, nyx
     st.resp = resp;
     st.err = err;
     if (o->ca_file) {
-        st.ca = nyxj_read_file(o->ca_file, &st.ca_len, err);
+        st.ca = fyxjn_read_file(o->ca_file, &st.ca_len, err);
         if (!st.ca) return false;
     }
     struct mg_mgr mgr;
-    nyxj_sync_mg_log();
+    fyxjn_sync_mg_log();
     mg_mgr_init(&mgr);
     struct mg_connection* c = mg_http_connect(&mgr, o->url, client_fn, &st);
     if (!c) {
-        nyxj_error_set(err, NYXJ_ERR_NETWORK, "cannot connect to %s", o->url);
+        fyxjn_error_set(err, FYXJN_ERR_NETWORK, "cannot connect to %s", o->url);
         st.done = true;
     }
     int timeout = o->timeout_ms > 0 ? o->timeout_ms : 10000;
-    uint64_t deadline = nyxj_now_ms() + (uint64_t)timeout;
-    while (!st.done && nyxj_now_ms() < deadline) mg_mgr_poll(&mgr, 20);
-    if (!st.done) nyxj_error_set(err, NYXJ_ERR_TIMEOUT, "no response from %s within %d ms", o->url, timeout);
+    uint64_t deadline = fyxjn_now_ms() + (uint64_t)timeout;
+    while (!st.done && fyxjn_now_ms() < deadline) mg_mgr_poll(&mgr, 20);
+    if (!st.done) fyxjn_error_set(err, FYXJN_ERR_TIMEOUT, "no response from %s within %d ms", o->url, timeout);
     st.done = true; /* Ignore events fired while closing */
     mg_mgr_free(&mgr);
     free(st.ca);
-    if (err->code != NYXJ_OK) {
-        nyxj_http_response_free(resp);
+    if (err->code != FYXJN_OK) {
+        fyxjn_http_response_free(resp);
         return false;
     }
     return true;
 }
 
-bool nyxj_http_get(const char* url, int timeout_ms, nyxj_http_response* resp, nyxj_error* err) {
-    nyxj_http_options o;
+bool fyxjn_http_get(const char* url, int timeout_ms, fyxjn_http_response* resp, fyxjn_error* err) {
+    fyxjn_http_options o;
     memset(&o, 0, sizeof(o));
     o.method = "GET";
     o.url = url;
     o.timeout_ms = timeout_ms;
-    return nyxj_http_request(&o, resp, err);
+    return fyxjn_http_request(&o, resp, err);
 }
 
-bool nyxj_http_post_json(const char* url, const nyxj_value* body, int timeout_ms, nyxj_http_response* resp,
-                         nyxj_error* err) {
+bool fyxjn_http_post_json(const char* url, const fyxjn_value* body, int timeout_ms, fyxjn_http_response* resp,
+                         fyxjn_error* err) {
     size_t n = 0;
-    char* text = body ? nyxj_serialize_ex(body, NULL, &n) : NULL;
-    nyxj_http_options o;
+    char* text = body ? fyxjn_serialize_ex(body, NULL, &n) : NULL;
+    fyxjn_http_options o;
     memset(&o, 0, sizeof(o));
     o.method = "POST";
     o.url = url;
@@ -144,19 +144,19 @@ bool nyxj_http_post_json(const char* url, const nyxj_value* body, int timeout_ms
     o.body_len = n;
     o.content_type = "application/json";
     o.timeout_ms = timeout_ms;
-    bool ok = nyxj_http_request(&o, resp, err);
+    bool ok = fyxjn_http_request(&o, resp, err);
     free(text);
     return ok;
 }
 
-nyxj_value* nyxj_http_response_json(const nyxj_http_response* resp, nyxj_error* err) {
-    if (!resp || !resp->body) { nyxj_error_set(err, NYXJ_ERR_NULL_INPUT, NULL); return NULL; }
-    nyxj_result r = nyxj_parse_n(resp->body, resp->body_len);
+fyxjn_value* fyxjn_http_response_json(const fyxjn_http_response* resp, fyxjn_error* err) {
+    if (!resp || !resp->body) { fyxjn_error_set(err, FYXJN_ERR_NULL_INPUT, NULL); return NULL; }
+    fyxjn_result r = fyxjn_parse_n(resp->body, resp->body_len);
     if (!r.is_valid && err) *err = r.error;
     return r.root;
 }
 
-bool nyxj_http_response_header(const nyxj_http_response* resp, const char* name, char* out, size_t out_size) {
+bool fyxjn_http_response_header(const fyxjn_http_response* resp, const char* name, char* out, size_t out_size) {
     if (!resp || !resp->headers || !name || !out || !out_size) return false;
     size_t nlen = strlen(name);
     for (const char* line = resp->headers; *line;) {
@@ -183,7 +183,7 @@ bool nyxj_http_response_header(const nyxj_http_response* resp, const char* name,
     return false;
 }
 
-void nyxj_http_response_free(nyxj_http_response* resp) {
+void fyxjn_http_response_free(fyxjn_http_response* resp) {
     if (!resp) return;
     free(resp->headers);
     free(resp->body);

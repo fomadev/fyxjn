@@ -1,6 +1,6 @@
 name: Release
 
-# Pushing a tag such as v2.1.0 builds, tests and packages every platform, then publishes a GitHub
+# Pushing a tag such as v3.0.0 builds, tests and packages every platform, then publishes a GitHub
 # release with generated notes, checksums and build provenance. Run it manually (workflow_dispatch)
 # to rehearse a release: everything is built and the notes are previewed, but nothing is published.
 
@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Version to rehearse, e.g. v2.1.0 (dry run, nothing is published)
+        description: Version to rehearse, e.g. v3.0.0 (dry run, nothing is published)
         required: true
-        default: v2.1.0
+        default: v3.0.0
 
 permissions:
   contents: read
@@ -48,9 +48,9 @@ jobs:
             exit 1
           fi
           version="${tag#v}"
-          header=$(sed -n 's/^#define NYXJ_VERSION "\(.*\)"/\1/p' include/nyxj.h)
+          header=$(sed -n 's/^#define FYXJN_VERSION "\(.*\)"/\1/p' include/fyxjn.h)
           if [ "$header" != "$version" ]; then
-            msg="Tag $tag does not match NYXJ_VERSION \"$header\" in include/nyxj.h"
+            msg="Tag $tag does not match FYXJN_VERSION \"$header\" in include/fyxjn.h"
             if [ "$publish" = true ]; then echo "::error::$msg"; exit 1; fi
             echo "::warning::$msg"
           fi
@@ -65,7 +65,7 @@ jobs:
             echo "prerelease=$prerelease"
             echo "publish=$publish"
           } >> "$GITHUB_OUTPUT"
-          echo "### NyxJ $version" >> "$GITHUB_STEP_SUMMARY"
+          echo "### FyxJn $version" >> "$GITHUB_STEP_SUMMARY"
           echo "Mode: $([ "$publish" = true ] && echo 'publish' || echo 'dry run (preview only)'), pre-release: $prerelease" >> "$GITHUB_STEP_SUMMARY"
 
   build:
@@ -117,7 +117,7 @@ jobs:
         run: |
           make dist PLATFORM=${{ matrix.platform }}
           cd dist
-          for dir in nyxj-*/; do
+          for dir in fyxjn-*/; do
             dir="${dir%/}"
             if [ "${{ runner.os }}" = "Windows" ]; then
               zip -qr "$dir.zip" "$dir"
@@ -131,10 +131,10 @@ jobs:
       - name: Export the OpenAPI document
         if: matrix.platform == 'linux-x64'
         run: |
-          ./build/nyxj-server --port 18999 --no-access-log --log-level warn &
+          ./build/fyxjn-server --port 18999 --no-access-log --log-level warn &
           pid=$!
           for _ in $(seq 1 50); do curl -sf http://127.0.0.1:18999/health >/dev/null && break; sleep 0.1; done
-          curl -sf http://127.0.0.1:18999/openapi.json -o "dist/nyxj-${{ needs.prepare.outputs.version }}-openapi.json"
+          curl -sf http://127.0.0.1:18999/openapi.json -o "dist/fyxjn-${{ needs.prepare.outputs.version }}-openapi.json"
           kill $pid
 
       - uses: actions/upload-artifact@v4
@@ -163,10 +163,10 @@ jobs:
 
       - name: Package
         run: |
-          name="nyxj-${{ needs.prepare.outputs.version }}-wasm"
+          name="fyxjn-${{ needs.prepare.outputs.version }}-wasm"
           mkdir -p "dist/$name"
-          cp build/wasm/nyxj.js build/wasm/nyxj.wasm README.md DOCUMENTATION.md LICENSE "dist/$name/"
-          sed 's#\.\./\.\./build/wasm/nyxj\.js#nyxj.js#' examples/wasm/index.html > "dist/$name/index.html"
+          cp build/wasm/fyxjn.js build/wasm/fyxjn.wasm README.md DOCUMENTATION.md LICENSE "dist/$name/"
+          sed 's#\.\./\.\./build/wasm/fyxjn\.js#fyxjn.js#' examples/wasm/index.html > "dist/$name/index.html"
           tar -czf "dist/$name.tar.gz" -C dist "$name"
           rm -rf "dist/$name"
 
@@ -229,10 +229,10 @@ jobs:
         run: |
           if [ "$PRERELEASE" = true ]; then kind=--prerelease; else kind=--latest; fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --title "NyxJ $VERSION" --notes-file release-notes.md "$kind"
+            gh release edit "$TAG" --title "FyxJn $VERSION" --notes-file release-notes.md "$kind"
             gh release upload "$TAG" dist/* --clobber
           else
-            gh release create "$TAG" dist/* --title "NyxJ $VERSION" --notes-file release-notes.md --verify-tag "$kind"
+            gh release create "$TAG" dist/* --title "FyxJn $VERSION" --notes-file release-notes.md --verify-tag "$kind"
           fi
           echo "Published $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
 

@@ -2,16 +2,19 @@
   <img src="assets/logo/fyxjn.svg" alt="FyxJn logo" width="160">
 </p>
 
-# NyxJ Engine
+# FyxJn Engine
 
-> *NyxJ is not just a parser: it is an architecture for silence and speed in a world saturated with data.*
+> *FyxJn is not just a parser: it is an architecture for silence and speed in a world saturated with data.*
 
-[![CI](https://github.com/fomadev/nyxj/actions/workflows/ci.yml/badge.svg)](https://github.com/fomadev/nyxj/actions/workflows/ci.yml)
+[![CI](https://github.com/fomadev/fyxjn/actions/workflows/ci.yml/badge.svg)](https://github.com/fomadev/fyxjn/actions/workflows/ci.yml)
 ![C11](https://img.shields.io/badge/C-C11-blue) ![License: FPL v1.0](https://img.shields.io/badge/license-FPL%20v1.0-orange)
 
-NyxJ is a high-performance JSON engine and micro-service framework written in pure C11. It ships as one
+FyxJn is a high-performance JSON engine and micro-service framework written in pure C11. It ships as one
 static library with no runtime dependencies, builds natively on Linux, macOS and Windows, and compiles its
 core to WebAssembly.
+
+FyxJn is the new name of **NyxJ** from version 3.0.0 on: see [MIGRATION.md](MIGRATION.md) to move an
+existing NyxJ 2.x project.
 
 ## Features
 
@@ -25,7 +28,7 @@ core to WebAssembly.
 - **Operations**: Prometheus metrics, health and readiness probes, rate limiting, request IDs and W3C
   trace context, embedded key-value store with a write-ahead log, plugins, IPC and gossip clustering.
 
-## Where NyxJ shines
+## Where FyxJn shines
 
 - **Embedded and systems C/C++**: fast, portable JSON with no heavy dependencies and a small RAM
   footprint.
@@ -41,11 +44,11 @@ core to WebAssembly.
 ## Quick start
 
 ```bash
-git clone https://github.com/fomadev/nyxj.git
-cd nyxj
+git clone https://github.com/fomadev/fyxjn.git
+cd fyxjn
 make
 make test
-./build/nyxj-server --port 8000
+./build/fyxjn-server --port 8000
 ```
 
 Then open `http://localhost:8000/docs`. You need a C11 compiler (GCC or Clang) and GNU Make; on Windows,
@@ -54,35 +57,35 @@ use MinGW-w64 ([w64devkit](https://github.com/skeeto/w64devkit) or MSYS2 UCRT64)
 ## Example
 
 ```c
-#include "nyxj.h"
+#include "fyxjn.h"
 #include <stdio.h>
 
 int main(void) {
-    nyxj_result r = nyxj_parse("{\"user\": {\"name\": \"Ada\", \"langs\": [\"c\", \"go\"]}}");
+    fyxjn_result r = fyxjn_parse("{\"user\": {\"name\": \"Ada\", \"langs\": [\"c\", \"go\"]}}");
     if (!r.is_valid) {
         printf("error: %s\n", r.error.message);
         return 1;
     }
-    printf("%s\n", nyxj_path_string(r.root, "user.langs[1]", "?"));  /* go */
-    nyxj_free_value(r.root);
+    printf("%s\n", fyxjn_path_string(r.root, "user.langs[1]", "?"));  /* go */
+    fyxjn_free_value(r.root);
     return 0;
 }
 ```
 
 ```bash
-nyxj validate data.json                              # syntax check with line and column
-nyxj query '$..book[?(@.price < 10)].title' store.json
-nyxj repair broken.json                              # fix comments, quotes, commas...
-nyxj validate config/*.json                          # several files, exit code 1 if any is invalid
-nyxj minify --sort-keys --ascii data.json            # canonical output
+fyxjn validate data.json                              # syntax check with line and column
+fyxjn query '$..book[?(@.price < 10)].title' store.json
+fyxjn repair broken.json                              # fix comments, quotes, commas...
+fyxjn validate config/*.json                          # several files, exit code 1 if any is invalid
+fyxjn minify --sort-keys --ascii data.json            # canonical output
 ```
 
 ## Documentation
 
 - **[DOCUMENTATION.md](DOCUMENTATION.md)**: the complete guide, from your first build to production,
-  written so that a beginner can learn NyxJ from start to finish.
+  written so that a beginner can learn FyxJn from start to finish.
 - [docs/API.md](docs/API.md) and [docs/SERVER.md](docs/SERVER.md): quick references for the C API and
-  `nyxj-server`.
+  `fyxjn-server`.
 - [CHANGELOG.md](CHANGELOG.md) and [ROADMAP.md](ROADMAP.md): what changed and what comes next.
 
 ## Contributing
@@ -93,20 +96,20 @@ a specific integration or professional support, open an issue or contact FomaDev
 
 ## License
 
-The NyxJ sources are released under the **Fordima Public License (FPL) v1.0**, see [LICENSE](LICENSE).
+The FyxJn sources are released under the **Fordima Public License (FPL) v1.0**, see [LICENSE](LICENSE).
 
-- **Free use**: free for individuals, education and companies, including embedding NyxJ in commercial
+- **Free use**: free for individuals, education and companies, including embedding FyxJn in commercial
   products and revenue-generating projects.
 - **Contributions**: pull requests are welcome via the official repository.
 - **Restrictions**: using this source code to build a similar or competing engine, redistributing it as a
   standalone product, or offering a paid hosted version based on it requires a paid commercial license from
   Fordima Inc. For commercial licensing, please contact the management of Fordima Inc.
 
-Versions of NyxJ before 2.0.0 were released under the MIT license and remain available under those terms.
+Versions of this engine before 2.0.0, published under its former name NyxJ, were released under the MIT license and remain available under those terms.
 
 The networking layer (`vendor/mongoose`) is [Mongoose](https://github.com/cesanta/mongoose) by Cesanta,
-dual-licensed under GPL-2.0-only or a commercial license. Binaries that include it (`nyxj-server`, the
-HTTP parts of `libnyxj.a`) are subject to those terms. The core engine and the WebAssembly build do not
+dual-licensed under GPL-2.0-only or a commercial license. Binaries that include it (`fyxjn-server`, the
+HTTP parts of `libfyxjn.a`) are subject to those terms. The core engine and the WebAssembly build do not
 use Mongoose.
 
 Copyright (c) 2026 Fordima Inc. All rights reserved.

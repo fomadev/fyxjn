@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /*
- * Generates the GitHub release notes for a NyxJ version.
+ * Generates the GitHub release notes for a FyxJn version.
  *
- *   node .github/scripts/release-notes.mjs --tag v2.1.0 [--target <ref>] [--assets dist] [--out notes.md]
+ *   node .github/scripts/release-notes.mjs --tag v3.0.0 [--target <ref>] [--assets dist] [--out notes.md]
  *
  * Sources, in order of importance:
  *   1. The CHANGELOG.md section of the version (curated highlights)
@@ -25,7 +25,7 @@ if (!tag) {
   process.exit(2);
 }
 const version = tag.replace(/^v/, '');
-const repo = process.env.GITHUB_REPOSITORY || 'fomadev/nyxj';
+const repo = process.env.GITHUB_REPOSITORY || 'fomadev/fyxjn';
 const server = process.env.GITHUB_SERVER_URL || 'https://github.com';
 const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
 const repoUrl = `${server}/${repo}`;
@@ -166,7 +166,7 @@ const PLATFORMS = [
   [/macos-x86_64|macos-x64/, 'macOS Intel'],
   [/windows-x64/, 'Windows x64'],
   [/wasm/, 'WebAssembly (browser, Node.js, edge)'],
-  [/openapi/, 'OpenAPI 3 document of nyxj-server'],
+  [/openapi/, 'OpenAPI 3 document of fyxjn-server'],
   [/SHA256SUMS/, 'Checksums'],
 ];
 
@@ -203,7 +203,7 @@ async function main() {
   const date = new Date().toISOString().slice(0, 10);
 
   const out = [];
-  out.push(`# NyxJ ${version}${prerelease ? ' (pre-release)' : ''}`);
+  out.push(`# FyxJn ${version}${prerelease ? ' (pre-release)' : ''}`);
   out.push('');
   const counts = [`**${commits.length}** commits`, `**${humans.length}** contributor${humans.length === 1 ? '' : 's'}`];
   if (prs.length) counts.push(`**${prs.length}** pull request${prs.length === 1 ? '' : 's'}`);
@@ -264,19 +264,19 @@ async function main() {
     for (const a of assets)
       out.push(`| [\`${a.file}\`](${repoUrl}/releases/download/${tag}/${a.file}) | ${a.platform} | ${a.size} | \`${a.sha.slice(0, 16)}…\` |`);
     out.push('');
-    out.push('Each platform archive contains `bin/nyxj` (CLI), `bin/nyxj-server`, `lib/libnyxj.a`, the public headers,');
+    out.push('Each platform archive contains `bin/fyxjn` (CLI), `bin/fyxjn-server`, `lib/libfyxjn.a`, the public headers,');
     out.push('the example plugin and the example programs. Verify downloads with `sha256sum -c SHA256SUMS.txt`.');
     out.push('');
   }
 
   out.push('## Install', '');
   out.push('```bash');
-  out.push(`curl -LO ${repoUrl}/releases/download/${tag}/nyxj-${version}-linux-x64.tar.gz`);
-  out.push(`tar -xzf nyxj-${version}-linux-x64.tar.gz`);
-  out.push(`./nyxj-${version}-linux-x64/bin/nyxj version`);
-  out.push(`./nyxj-${version}-linux-x64/bin/nyxj-server --port 8000   # then open http://localhost:8000/docs`);
+  out.push(`curl -LO ${repoUrl}/releases/download/${tag}/fyxjn-${version}-linux-x64.tar.gz`);
+  out.push(`tar -xzf fyxjn-${version}-linux-x64.tar.gz`);
+  out.push(`./fyxjn-${version}-linux-x64/bin/fyxjn version`);
+  out.push(`./fyxjn-${version}-linux-x64/bin/fyxjn-server --port 8000   # then open http://localhost:8000/docs`);
   out.push('```', '');
-  out.push(`Build from source: \`git clone --branch ${tag} ${repoUrl}.git && cd nyxj && make && make test\`.`);
+  out.push(`Build from source: \`git clone --branch ${tag} ${repoUrl}.git && cd fyxjn && make && make test\`.`);
   out.push('');
   out.push('---');
   out.push(previous ? `**Full changelog:** [\`${previous}...${tag}\`](${repoUrl}/compare/${previous}...${tag})` : `**Full history:** ${repoUrl}/commits/${tag}`);

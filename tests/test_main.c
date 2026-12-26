@@ -1,5 +1,5 @@
-#include "../include/nyxj.h"
-#include "../include/nyxj_log.h"
+#include "../include/fyxjn.h"
+#include "../include/fyxjn_log.h"
 #include "test.h"
 
 #include <stdlib.h>
@@ -9,8 +9,8 @@ int g_failures = 0;
 
 int main(int argc, char** argv) {
     const char* only = argc > 1 ? argv[1] : NULL;
-    nyxj_log_set_level(NYXJ_LOG_WARN);
-    printf("--- NyxJ %s test suite (SIMD: %s) ---\n", NYXJ_VERSION, nyxj_simd_backend());
+    fyxjn_log_set_level(FYXJN_LOG_WARN);
+    printf("--- FyxJn %s test suite (SIMD: %s) ---\n", FYXJN_VERSION, fyxjn_simd_backend());
     if (!only || !strcmp(only, "core")) { printf("core\n"); suite_core(); }
     if (!only || !strcmp(only, "modules")) { printf("modules\n"); suite_modules(); }
     if (!only || !strcmp(only, "runtime")) { printf("runtime\n"); suite_runtime(); }

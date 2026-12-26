@@ -10,7 +10,7 @@
 #include <windows.h>
 #endif
 
-#include "../../include/nyxj_ipc.h"
+#include "../../include/fyxjn_ipc.h"
 #include "../core/internal.h"
 
 #include <stdatomic.h>
@@ -25,7 +25,7 @@ typedef SOCKET sock_t;
 #define AF_UNIX 1
 #endif
 /* <afunix.h> is missing from some MinGW toolchains: declare the layout. */
-struct nyxj_sockaddr_un {
+struct fyxjn_sockaddr_un {
     ADDRESS_FAMILY sun_family;
     char sun_path[108];
 };
@@ -49,7 +49,7 @@ static void unlink_path(const char* p) { DeleteFileA(p); }
 typedef int sock_t;
 #define BAD_SOCK (-1)
 #define close_sock close
-#define nyxj_sockaddr_un sockaddr_un
+#define fyxjn_sockaddr_un sockaddr_un
 static void ensure_wsa(void) {}
 static void unlink_path(const char* p) { unlink(p); }
 #endif
@@ -58,14 +58,14 @@ static void unlink_path(const char* p) { unlink(p); }
 
 /* --- Unix domain sockets --- */
 
-struct nyxj_ipc {
+struct fyxjn_ipc {
     sock_t s;
     bool listener;
     char path[108];
 };
 
-static nyxj_ipc* ipc_new(sock_t s, const char* path, bool listener) {
-    nyxj_ipc* ch = calloc(1, sizeof(*ch));
+static fyxjn_ipc* ipc_new(sock_t s, const char* path, bool listener) {
+    fyxjn_ipc* ch = calloc(1, sizeof(*ch));
     if (!ch) { close_sock(s); return NULL; }
     ch->s = s;
     ch->listener = listener;
@@ -73,23 +73,23 @@ static nyxj_ipc* ipc_new(sock_t s, const char* path, bool listener) {
     return ch;
 }
 
-static bool make_addr(const char* path, struct nyxj_sockaddr_un* addr, nyxj_error* err) {
+static bool make_addr(const char* path, struct fyxjn_sockaddr_un* addr, fyxjn_error* err) {
     memset(addr, 0, sizeof(*addr));
     addr->sun_family = AF_UNIX;
     if (!path || strlen(path) >= sizeof(addr->sun_path)) {
-        nyxj_error_set(err, NYXJ_ERR_INVALID_ARGUMENT, "socket path is empty or too long");
+        fyxjn_error_set(err, FYXJN_ERR_INVALID_ARGUMENT, "socket path is empty or too long");
         return false;
     }
     memcpy(addr->sun_path, path, strlen(path) + 1);
     return true;
 }
 
-static void sock_error(nyxj_error* err, const char* what) {
+static void sock_error(fyxjn_error* err, const char* what) {
 #if defined(_WIN32)
     int code = WSAGetLastError();
-    nyxj_error_set(err, code == WSAEAFNOSUPPORT ? NYXJ_ERR_UNSUPPORTED : NYXJ_ERR_IO, "%s failed (WSA error %d)", what, code);
+    fyxjn_error_set(err, code == WSAEAFNOSUPPORT ? FYXJN_ERR_UNSUPPORTED : FYXJN_ERR_IO, "%s failed (WSA error %d)", what, code);
 #else
-    nyxj_error_set(err, NYXJ_ERR_IO, "%s failed: %s", what, strerror(errno));
+    fyxjn_error_set(err, FYXJN_ERR_IO, "%s failed: %s", what, strerror(errno));
 #endif
 }
 
@@ -105,10 +105,10 @@ static int wait_readable(sock_t s, int timeout_ms) {
     return r > 0 ? 1 : r;
 }
 
-nyxj_ipc* nyxj_ipc_listen(const char* path, nyxj_error* err) {
-    nyxj_error_clear(err);
+fyxjn_ipc* fyxjn_ipc_listen(const char* path, fyxjn_error* err) {
+    fyxjn_error_clear(err);
     ensure_wsa();
-    struct nyxj_sockaddr_un addr;
+    struct fyxjn_sockaddr_un addr;
     if (!make_addr(path, &addr, err)) return NULL;
     sock_t s = socket(AF_UNIX, SOCK_STREAM, 0);
     if (s == BAD_SOCK) { sock_error(err, "socket"); return NULL; }
@@ -118,21 +118,21 @@ nyxj_ipc* nyxj_ipc_listen(const char* path, nyxj_error* err) {
     return ipc_new(s, path, true);
 }
 
-nyxj_ipc* nyxj_ipc_accept(nyxj_ipc* listener, int timeout_ms, nyxj_error* err) {
-    nyxj_error_clear(err);
-    if (!listener || !listener->listener) { nyxj_error_set(err, NYXJ_ERR_INVALID_ARGUMENT, NULL); return NULL; }
+fyxjn_ipc* fyxjn_ipc_accept(fyxjn_ipc* listener, int timeout_ms, fyxjn_error* err) {
+    fyxjn_error_clear(err);
+    if (!listener || !listener->listener) { fyxjn_error_set(err, FYXJN_ERR_INVALID_ARGUMENT, NULL); return NULL; }
     int r = wait_readable(listener->s, timeout_ms);
-    if (r == 0) { nyxj_error_set(err, NYXJ_ERR_TIMEOUT, NULL); return NULL; }
+    if (r == 0) { fyxjn_error_set(err, FYXJN_ERR_TIMEOUT, NULL); return NULL; }
     if (r < 0) { sock_error(err, "select"); return NULL; }
     sock_t c = accept(listener->s, NULL, NULL);
     if (c == BAD_SOCK) { sock_error(err, "accept"); return NULL; }
     return ipc_new(c, NULL, false);
 }
 
-nyxj_ipc* nyxj_ipc_connect(const char* path, nyxj_error* err) {
-    nyxj_error_clear(err);
+fyxjn_ipc* fyxjn_ipc_connect(const char* path, fyxjn_error* err) {
+    fyxjn_error_clear(err);
     ensure_wsa();
-    struct nyxj_sockaddr_un addr;
+    struct fyxjn_sockaddr_un addr;
     if (!make_addr(path, &addr, err)) return NULL;
     sock_t s = socket(AF_UNIX, SOCK_STREAM, 0);
     if (s == BAD_SOCK) { sock_error(err, "socket"); return NULL; }
@@ -164,30 +164,30 @@ static int recv_all(sock_t s, char* p, size_t n, int timeout_ms) {
     return 1;
 }
 
-bool nyxj_ipc_send(nyxj_ipc* ch, const void* data, size_t len, nyxj_error* err) {
-    nyxj_error_clear(err);
-    if (!ch || ch->listener || (!data && len)) { nyxj_error_set(err, NYXJ_ERR_INVALID_ARGUMENT, NULL); return false; }
-    if (len > MAX_FRAME) { nyxj_error_set(err, NYXJ_ERR_SIZE_LIMIT, "frame larger than 64 MiB"); return false; }
+bool fyxjn_ipc_send(fyxjn_ipc* ch, const void* data, size_t len, fyxjn_error* err) {
+    fyxjn_error_clear(err);
+    if (!ch || ch->listener || (!data && len)) { fyxjn_error_set(err, FYXJN_ERR_INVALID_ARGUMENT, NULL); return false; }
+    if (len > MAX_FRAME) { fyxjn_error_set(err, FYXJN_ERR_SIZE_LIMIT, "frame larger than 64 MiB"); return false; }
     unsigned char hdr[4] = {(unsigned char)len, (unsigned char)(len >> 8), (unsigned char)(len >> 16), (unsigned char)(len >> 24)};
     if (!send_all(ch->s, (const char*)hdr, 4) || !send_all(ch->s, data, len)) { sock_error(err, "send"); return false; }
     return true;
 }
 
-void* nyxj_ipc_recv(nyxj_ipc* ch, size_t* len, int timeout_ms, nyxj_error* err) {
-    nyxj_error_clear(err);
+void* fyxjn_ipc_recv(fyxjn_ipc* ch, size_t* len, int timeout_ms, fyxjn_error* err) {
+    fyxjn_error_clear(err);
     if (len) *len = 0;
-    if (!ch || ch->listener) { nyxj_error_set(err, NYXJ_ERR_INVALID_ARGUMENT, NULL); return NULL; }
+    if (!ch || ch->listener) { fyxjn_error_set(err, FYXJN_ERR_INVALID_ARGUMENT, NULL); return NULL; }
     unsigned char hdr[4];
     int r = recv_all(ch->s, (char*)hdr, 4, timeout_ms);
-    if (r == 0) { nyxj_error_set(err, NYXJ_ERR_TIMEOUT, NULL); return NULL; }
-    if (r < 0) { nyxj_error_set(err, NYXJ_ERR_IO, "connection closed or failed"); return NULL; }
+    if (r == 0) { fyxjn_error_set(err, FYXJN_ERR_TIMEOUT, NULL); return NULL; }
+    if (r < 0) { fyxjn_error_set(err, FYXJN_ERR_IO, "connection closed or failed"); return NULL; }
     size_t n = (size_t)hdr[0] | ((size_t)hdr[1] << 8) | ((size_t)hdr[2] << 16) | ((size_t)hdr[3] << 24);
-    if (n > MAX_FRAME) { nyxj_error_set(err, NYXJ_ERR_SIZE_LIMIT, "frame larger than 64 MiB"); return NULL; }
+    if (n > MAX_FRAME) { fyxjn_error_set(err, FYXJN_ERR_SIZE_LIMIT, "frame larger than 64 MiB"); return NULL; }
     char* buf = malloc(n + 1);
-    if (!buf) { nyxj_error_set(err, NYXJ_ERR_OUT_OF_MEMORY, NULL); return NULL; }
+    if (!buf) { fyxjn_error_set(err, FYXJN_ERR_OUT_OF_MEMORY, NULL); return NULL; }
     if (n && recv_all(ch->s, buf, n, timeout_ms < 0 ? -1 : timeout_ms + 1000) != 1) {
         free(buf);
-        nyxj_error_set(err, NYXJ_ERR_IO, "truncated frame");
+        fyxjn_error_set(err, FYXJN_ERR_IO, "truncated frame");
         return NULL;
     }
     buf[n] = '\0';
@@ -195,26 +195,26 @@ void* nyxj_ipc_recv(nyxj_ipc* ch, size_t* len, int timeout_ms, nyxj_error* err) 
     return buf;
 }
 
-bool nyxj_ipc_send_json(nyxj_ipc* ch, const nyxj_value* v, nyxj_error* err) {
+bool fyxjn_ipc_send_json(fyxjn_ipc* ch, const fyxjn_value* v, fyxjn_error* err) {
     size_t n;
-    char* text = nyxj_serialize_ex(v, NULL, &n);
-    if (!text) { nyxj_error_set(err, NYXJ_ERR_OUT_OF_MEMORY, NULL); return false; }
-    bool ok = nyxj_ipc_send(ch, text, n, err);
+    char* text = fyxjn_serialize_ex(v, NULL, &n);
+    if (!text) { fyxjn_error_set(err, FYXJN_ERR_OUT_OF_MEMORY, NULL); return false; }
+    bool ok = fyxjn_ipc_send(ch, text, n, err);
     free(text);
     return ok;
 }
 
-nyxj_value* nyxj_ipc_recv_json(nyxj_ipc* ch, int timeout_ms, nyxj_error* err) {
+fyxjn_value* fyxjn_ipc_recv_json(fyxjn_ipc* ch, int timeout_ms, fyxjn_error* err) {
     size_t n;
-    char* text = nyxj_ipc_recv(ch, &n, timeout_ms, err);
+    char* text = fyxjn_ipc_recv(ch, &n, timeout_ms, err);
     if (!text) return NULL;
-    nyxj_result r = nyxj_parse_n(text, n);
+    fyxjn_result r = fyxjn_parse_n(text, n);
     free(text);
     if (!r.is_valid && err) *err = r.error;
     return r.root;
 }
 
-void nyxj_ipc_close(nyxj_ipc* ch) {
+void fyxjn_ipc_close(fyxjn_ipc* ch) {
     if (!ch) return;
     close_sock(ch->s);
     if (ch->listener && ch->path[0]) unlink_path(ch->path);
@@ -223,7 +223,7 @@ void nyxj_ipc_close(nyxj_ipc* ch) {
 
 /* --- Shared memory SPSC ring --- */
 
-#define SHM_MAGIC 0x4A58594Eu /* "NYXJ" */
+#define SHM_MAGIC 0x4A58594Eu /* "NYXJ", unchanged since 2.x */
 
 typedef struct {
     uint32_t magic;
@@ -233,7 +233,7 @@ typedef struct {
     _Atomic uint64_t tail; /* Producer position */
 } shm_header;
 
-struct nyxj_shm {
+struct fyxjn_shm {
     shm_header* hdr;
     unsigned char* data;
     size_t map_size;
@@ -246,32 +246,32 @@ struct nyxj_shm {
 
 static void shm_name(const char* name, char* out, size_t n) {
 #if defined(_WIN32)
-    snprintf(out, n, "Local\\nyxj-%s", name);
+    snprintf(out, n, "Local\\fyxjn-%s", name);
 #else
-    snprintf(out, n, "/nyxj-%.24s", name); /* macOS limits names to 31 bytes */
+    snprintf(out, n, "/fyxjn-%.24s", name); /* macOS limits names to 31 bytes */
 #endif
 }
 
-nyxj_shm* nyxj_shm_create(const char* name, size_t capacity, nyxj_error* err) {
-    nyxj_error_clear(err);
-    if (!name || !*name || capacity < 64) { nyxj_error_set(err, NYXJ_ERR_INVALID_ARGUMENT, "invalid name or capacity"); return NULL; }
-    nyxj_shm* s = calloc(1, sizeof(*s));
-    if (!s) { nyxj_error_set(err, NYXJ_ERR_OUT_OF_MEMORY, NULL); return NULL; }
+fyxjn_shm* fyxjn_shm_create(const char* name, size_t capacity, fyxjn_error* err) {
+    fyxjn_error_clear(err);
+    if (!name || !*name || capacity < 64) { fyxjn_error_set(err, FYXJN_ERR_INVALID_ARGUMENT, "invalid name or capacity"); return NULL; }
+    fyxjn_shm* s = calloc(1, sizeof(*s));
+    if (!s) { fyxjn_error_set(err, FYXJN_ERR_OUT_OF_MEMORY, NULL); return NULL; }
     shm_name(name, s->name, sizeof(s->name));
     s->map_size = sizeof(shm_header) + capacity;
     s->owner = true;
 #if defined(_WIN32)
     s->mapping = CreateFileMappingA(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, (DWORD)((uint64_t)s->map_size >> 32),
                                     (DWORD)(s->map_size & 0xFFFFFFFFu), s->name);
-    if (!s->mapping) { nyxj_error_set(err, NYXJ_ERR_IO, "CreateFileMapping failed (%lu)", GetLastError()); free(s); return NULL; }
+    if (!s->mapping) { fyxjn_error_set(err, FYXJN_ERR_IO, "CreateFileMapping failed (%lu)", GetLastError()); free(s); return NULL; }
     void* p = MapViewOfFile(s->mapping, FILE_MAP_ALL_ACCESS, 0, 0, s->map_size);
-    if (!p) { CloseHandle(s->mapping); free(s); nyxj_error_set(err, NYXJ_ERR_IO, "MapViewOfFile failed"); return NULL; }
+    if (!p) { CloseHandle(s->mapping); free(s); fyxjn_error_set(err, FYXJN_ERR_IO, "MapViewOfFile failed"); return NULL; }
 #else
     shm_unlink(s->name);
     int fd = shm_open(s->name, O_CREAT | O_EXCL | O_RDWR, 0600);
-    if (fd < 0) { nyxj_error_set(err, NYXJ_ERR_IO, "shm_open failed: %s", strerror(errno)); free(s); return NULL; }
+    if (fd < 0) { fyxjn_error_set(err, FYXJN_ERR_IO, "shm_open failed: %s", strerror(errno)); free(s); return NULL; }
     if (ftruncate(fd, (off_t)s->map_size) != 0) {
-        nyxj_error_set(err, NYXJ_ERR_IO, "ftruncate failed: %s", strerror(errno));
+        fyxjn_error_set(err, FYXJN_ERR_IO, "ftruncate failed: %s", strerror(errno));
         close(fd);
         shm_unlink(s->name);
         free(s);
@@ -279,7 +279,7 @@ nyxj_shm* nyxj_shm_create(const char* name, size_t capacity, nyxj_error* err) {
     }
     void* p = mmap(NULL, s->map_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     close(fd);
-    if (p == MAP_FAILED) { nyxj_error_set(err, NYXJ_ERR_IO, "mmap failed: %s", strerror(errno)); shm_unlink(s->name); free(s); return NULL; }
+    if (p == MAP_FAILED) { fyxjn_error_set(err, FYXJN_ERR_IO, "mmap failed: %s", strerror(errno)); shm_unlink(s->name); free(s); return NULL; }
 #endif
     s->hdr = p;
     s->data = (unsigned char*)p + sizeof(shm_header);
@@ -291,48 +291,48 @@ nyxj_shm* nyxj_shm_create(const char* name, size_t capacity, nyxj_error* err) {
     return s;
 }
 
-nyxj_shm* nyxj_shm_open(const char* name, nyxj_error* err) {
-    nyxj_error_clear(err);
-    if (!name || !*name) { nyxj_error_set(err, NYXJ_ERR_INVALID_ARGUMENT, NULL); return NULL; }
-    nyxj_shm* s = calloc(1, sizeof(*s));
-    if (!s) { nyxj_error_set(err, NYXJ_ERR_OUT_OF_MEMORY, NULL); return NULL; }
+fyxjn_shm* fyxjn_shm_open(const char* name, fyxjn_error* err) {
+    fyxjn_error_clear(err);
+    if (!name || !*name) { fyxjn_error_set(err, FYXJN_ERR_INVALID_ARGUMENT, NULL); return NULL; }
+    fyxjn_shm* s = calloc(1, sizeof(*s));
+    if (!s) { fyxjn_error_set(err, FYXJN_ERR_OUT_OF_MEMORY, NULL); return NULL; }
     shm_name(name, s->name, sizeof(s->name));
 #if defined(_WIN32)
     s->mapping = OpenFileMappingA(FILE_MAP_ALL_ACCESS, FALSE, s->name);
-    if (!s->mapping) { nyxj_error_set(err, NYXJ_ERR_NOT_FOUND, "shared memory '%s' not found", name); free(s); return NULL; }
+    if (!s->mapping) { fyxjn_error_set(err, FYXJN_ERR_NOT_FOUND, "shared memory '%s' not found", name); free(s); return NULL; }
     void* p = MapViewOfFile(s->mapping, FILE_MAP_ALL_ACCESS, 0, 0, 0);
-    if (!p) { CloseHandle(s->mapping); free(s); nyxj_error_set(err, NYXJ_ERR_IO, "MapViewOfFile failed"); return NULL; }
+    if (!p) { CloseHandle(s->mapping); free(s); fyxjn_error_set(err, FYXJN_ERR_IO, "MapViewOfFile failed"); return NULL; }
     s->hdr = p;
     s->map_size = sizeof(shm_header) + (size_t)s->hdr->capacity;
 #else
     int fd = shm_open(s->name, O_RDWR, 0600);
-    if (fd < 0) { nyxj_error_set(err, NYXJ_ERR_NOT_FOUND, "shared memory '%s' not found", name); free(s); return NULL; }
+    if (fd < 0) { fyxjn_error_set(err, FYXJN_ERR_NOT_FOUND, "shared memory '%s' not found", name); free(s); return NULL; }
     struct stat st;
     if (fstat(fd, &st) != 0 || (size_t)st.st_size < sizeof(shm_header)) {
         close(fd);
         free(s);
-        nyxj_error_set(err, NYXJ_ERR_IO, "invalid shared memory segment");
+        fyxjn_error_set(err, FYXJN_ERR_IO, "invalid shared memory segment");
         return NULL;
     }
     s->map_size = (size_t)st.st_size;
     void* p = mmap(NULL, s->map_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     close(fd);
-    if (p == MAP_FAILED) { free(s); nyxj_error_set(err, NYXJ_ERR_IO, "mmap failed"); return NULL; }
+    if (p == MAP_FAILED) { free(s); fyxjn_error_set(err, FYXJN_ERR_IO, "mmap failed"); return NULL; }
     s->hdr = p;
 #endif
     if (s->hdr->magic != SHM_MAGIC) {
-        nyxj_error_set(err, NYXJ_ERR_INTEGRITY, "segment is not a NyxJ ring buffer");
+        fyxjn_error_set(err, FYXJN_ERR_INTEGRITY, "segment is not a FyxJn ring buffer");
         s->owner = false;
-        nyxj_shm_close(s);
+        fyxjn_shm_close(s);
         return NULL;
     }
     s->data = (unsigned char*)s->hdr + sizeof(shm_header);
     return s;
 }
 
-size_t nyxj_shm_capacity(const nyxj_shm* s) { return s ? (size_t)s->hdr->capacity : 0; }
+size_t fyxjn_shm_capacity(const fyxjn_shm* s) { return s ? (size_t)s->hdr->capacity : 0; }
 
-static void ring_copy_in(nyxj_shm* s, uint64_t pos, const void* src, size_t n) {
+static void ring_copy_in(fyxjn_shm* s, uint64_t pos, const void* src, size_t n) {
     size_t cap = (size_t)s->hdr->capacity;
     size_t off = (size_t)(pos % cap);
     size_t first = n < cap - off ? n : cap - off;
@@ -340,7 +340,7 @@ static void ring_copy_in(nyxj_shm* s, uint64_t pos, const void* src, size_t n) {
     memcpy(s->data, (const unsigned char*)src + first, n - first);
 }
 
-static void ring_copy_out(nyxj_shm* s, uint64_t pos, void* dst, size_t n) {
+static void ring_copy_out(fyxjn_shm* s, uint64_t pos, void* dst, size_t n) {
     size_t cap = (size_t)s->hdr->capacity;
     size_t off = (size_t)(pos % cap);
     size_t first = n < cap - off ? n : cap - off;
@@ -348,7 +348,7 @@ static void ring_copy_out(nyxj_shm* s, uint64_t pos, void* dst, size_t n) {
     memcpy((unsigned char*)dst + first, s->data, n - first);
 }
 
-bool nyxj_shm_write(nyxj_shm* s, const void* msg, size_t len) {
+bool fyxjn_shm_write(fyxjn_shm* s, const void* msg, size_t len) {
     if (!s || (!msg && len) || len > 0xFFFFFFFFu) return false;
     uint64_t head = atomic_load_explicit(&s->hdr->head, memory_order_acquire);
     uint64_t tail = atomic_load_explicit(&s->hdr->tail, memory_order_relaxed);
@@ -361,7 +361,7 @@ bool nyxj_shm_write(nyxj_shm* s, const void* msg, size_t len) {
     return true;
 }
 
-void* nyxj_shm_read(nyxj_shm* s, size_t* len) {
+void* fyxjn_shm_read(fyxjn_shm* s, size_t* len) {
     if (len) *len = 0;
     if (!s) return NULL;
     uint64_t tail = atomic_load_explicit(&s->hdr->tail, memory_order_acquire);
@@ -379,7 +379,7 @@ void* nyxj_shm_read(nyxj_shm* s, size_t* len) {
     return out;
 }
 
-void nyxj_shm_close(nyxj_shm* s) {
+void fyxjn_shm_close(fyxjn_shm* s) {
     if (!s) return;
 #if defined(_WIN32)
     if (s->hdr) UnmapViewOfFile(s->hdr);

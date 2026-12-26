@@ -1,8 +1,34 @@
 # Changelog
 
-All notable changes to NyxJ are documented here. The format follows
+All notable changes to FyxJn (named NyxJ up to 2.1.0) are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The release pipeline publishes the section matching each tag.
+
+## [3.0.0] - Unreleased
+
+FyxJn 3.0.0 is the first release under the project's new name: NyxJ becomes **FyxJn**. This is a major
+release with breaking changes; [MIGRATION.md](MIGRATION.md) lists every rename and a script that applies
+them to an existing NyxJ 2.x project.
+
+### Changed (breaking)
+- Project renamed from NyxJ to FyxJn. Public headers `include/nyxj*.h` become `include/fyxjn*.h`, the
+  `nyxj_` / `NYXJ_` prefixes of every function, type, macro and error code become `fyxjn_` / `FYXJN_`.
+- Artifacts renamed: `libfyxjn.a`, `fyxjn` (CLI), `fyxjn-server`, `fyxjn-<version>-<platform>` archives,
+  WebAssembly module `FyxJn` (`fyxjn.js`, `fyxjn.wasm`, `fyxjn.d.ts`, `_fyxjn_wasm_*` exports), install
+  directory `include/fyxjn/`.
+- Prometheus metrics renamed from `nyxj_*` to `fyxjn_*`.
+- HTTP headers renamed: `X-FyxJn-Gate`, `X-FyxJn-Scale-Hint`, `X-FyxJn-Size-Ratio`.
+- `FYXJN_PLUGIN_API_VERSION` is now `2`: plugins built against NyxJ 2.x must be rebuilt with
+  `fyxjn_plugin.h`.
+- The JSONPath engine NyxQuery is now named FyxQuery (same syntax).
+- Cluster gossip messages are tagged `fyxjn-gossip` and IPC shared-memory segments are named
+  `fyxjn-<name>`: NyxJ 2.x and FyxJn 3.0.0 processes do not join the same cluster or segment.
+
+### Added
+- `make core` builds `libfyxjn_core.a`: the parser, serializer and data modules alone, compiled without
+  the network layer or `vendor/mongoose`, for embedded, FFI and WebAssembly use. `make test` now also links
+  and runs a program against this library alone to keep the separation enforced.
+- The project logo (`assets/logo/fyxjn.svg`).
 
 ## [2.1.0] - 2026-11-20
 
@@ -170,6 +196,7 @@ a dozen data modules, a web framework with operations tooling, and a WebAssembly
 - Mongoose-powered REST micro-service (`POST /api/data`).
 - API and client examples, multi-platform build workflow.
 
+[3.0.0]: https://github.com/fomadev/fyxjn/compare/v2.1.0...v3.0.0
 [2.1.0]: https://github.com/fomadev/nyxj/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/fomadev/nyxj/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/fomadev/nyxj/releases/tag/v1.0.0

@@ -1,9 +1,9 @@
-# nyxj-server guide
+# fyxjn-server guide
 
-A quick reference of `nyxj-server`. Chapter 31 of [DOCUMENTATION.md](../DOCUMENTATION.md) explains it in
+A quick reference of `fyxjn-server`. Chapter 31 of [DOCUMENTATION.md](../DOCUMENTATION.md) explains it in
 detail, with examples.
 
-`nyxj-server` exposes the NyxJ engine over HTTP(S). Every option can also be set in a JSON configuration
+`fyxjn-server` exposes the FyxJn engine over HTTP(S). Every option can also be set in a JSON configuration
 file (comments and trailing commas allowed).
 
 ## Options
@@ -36,7 +36,7 @@ file (comments and trailing commas allowed).
 | `--config FILE` | | Load a configuration file |
 
 ```jsonc
-// nyxj.json
+// fyxjn.json
 {
   "listen": "http://0.0.0.0:8080",
   "threads": 8,
@@ -65,7 +65,7 @@ file (comments and trailing commas allowed).
 | POST | `/api/kv/:key/incr?by=N` | Atomic increment |
 | GET | `/api/info` | Version, SIMD backend, features |
 | GET | `/health` | Liveness |
-| GET | `/ready` | Readiness: 503 + `X-NyxJ-Scale-Hint: scale-out` when the queue is saturated |
+| GET | `/ready` | Readiness: 503 + `X-FyxJn-Scale-Hint: scale-out` when the queue is saturated |
 | GET | `/metrics`, `/api/metrics` | Prometheus metrics |
 | GET | `/openapi.json`, `/docs` | OpenAPI document and Swagger UI |
 | GET | `/cluster/members` | Cluster view (when clustering is enabled) |
@@ -79,18 +79,18 @@ The built-in TLS stack speaks TLS 1.3 and expects an EC (P-256) certificate:
 ```bash
 openssl ecparam -name prime256v1 -genkey -noout -out key.pem
 openssl req -new -x509 -key key.pem -out cert.pem -days 365 -subj "/CN=localhost"
-nyxj-server --port 8443 --tls-cert cert.pem --tls-key key.pem
+fyxjn-server --port 8443 --tls-cert cert.pem --tls-key key.pem
 ```
 
 ## Safe-Gate
 
 ```bash
-nyxj-server --port 8080 --gate-upstream http://127.0.0.1:3000
+fyxjn-server --port 8080 --gate-upstream http://127.0.0.1:3000
 ```
 
-Requests that match no NyxJ route are checked by the Guardian (size, UTF-8, depth, string and element
-limits). Bad payloads are rejected with 400, 413 or 422 and counted in `nyxj_gate_blocked_total{reason}`;
-clean ones are forwarded with `X-Forwarded-For` and `X-NyxJ-Gate: passed`.
+Requests that match no FyxJn route are checked by the Guardian (size, UTF-8, depth, string and element
+limits). Bad payloads are rejected with 400, 413 or 422 and counted in `fyxjn_gate_blocked_total{reason}`;
+clean ones are forwarded with `X-Forwarded-For` and `X-FyxJn-Gate: passed`.
 
 ## Eco-Throttle and heartbeat
 
@@ -101,8 +101,8 @@ and reduced to one worker in the critical zone; it recovers after three calm sam
 ## Clustering (experimental)
 
 ```bash
-nyxj-server --port 8001 --cluster-bind udp://0.0.0.0:7946 --cluster-name alpha
-nyxj-server --port 8002 --cluster-bind udp://0.0.0.0:7947 --cluster-name beta --seed udp://127.0.0.1:7946
+fyxjn-server --port 8001 --cluster-bind udp://0.0.0.0:7946 --cluster-name alpha
+fyxjn-server --port 8002 --cluster-bind udp://0.0.0.0:7947 --cluster-name beta --seed udp://127.0.0.1:7946
 curl http://localhost:8001/cluster/members
 ```
 
@@ -112,14 +112,14 @@ and `dead` after 15 s, and report the least loaded peer for offloading. Gossip m
 
 ## Plugins
 
-A plugin exports `nyxj_plugin_describe` and `nyxj_plugin_init`, receives the host function table and
+A plugin exports `fyxjn_plugin_describe` and `fyxjn_plugin_init`, receives the host function table and
 registers routes. Build the example with `make plugin` and load it with `--plugin`.
 
 ## Metrics
 
-`nyxj_http_requests_total{method,route,status}`, `nyxj_http_request_duration_seconds`,
-`nyxj_http_requests_in_flight`, `nyxj_http_rejected_total`, `nyxj_json_parse_duration_seconds`,
-`nyxj_json_parse_errors_total`, `nyxj_json_parsed_bytes_total`, `nyxj_pool_*`, `nyxj_kv_*`,
-`nyxj_process_cpu_seconds_total`, `nyxj_process_resident_memory_bytes`, `nyxj_system_load1`,
-`nyxj_cpu_temperature_celsius`, `nyxj_eco_throttle_level`, `nyxj_uptime_seconds`, `nyxj_build_info`,
-and `nyxj_gate_*` in Safe-Gate mode.
+`fyxjn_http_requests_total{method,route,status}`, `fyxjn_http_request_duration_seconds`,
+`fyxjn_http_requests_in_flight`, `fyxjn_http_rejected_total`, `fyxjn_json_parse_duration_seconds`,
+`fyxjn_json_parse_errors_total`, `fyxjn_json_parsed_bytes_total`, `fyxjn_pool_*`, `fyxjn_kv_*`,
+`fyxjn_process_cpu_seconds_total`, `fyxjn_process_resident_memory_bytes`, `fyxjn_system_load1`,
+`fyxjn_cpu_temperature_celsius`, `fyxjn_eco_throttle_level`, `fyxjn_uptime_seconds`, `fyxjn_build_info`,
+and `fyxjn_gate_*` in Safe-Gate mode.

@@ -8,38 +8,38 @@
  * exclusiveMaximum, multipleOf, minLength, maxLength and format
  * (email, uuid, ipv4, date, date-time). Unknown keywords are ignored.
  */
-#ifndef NYXJ_SCHEMA_H
-#define NYXJ_SCHEMA_H
+#ifndef FYXJN_SCHEMA_H
+#define FYXJN_SCHEMA_H
 
-#include "nyxj.h"
+#include "fyxjn.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#define NYXJ_SCHEMA_MAX_ISSUES 32
+#define FYXJN_SCHEMA_MAX_ISSUES 32
 
 typedef struct {
     char path[128];    /* Location in the instance, e.g. "$.user.age" */
     char keyword[24];  /* Failing keyword, e.g. "minimum" */
     char message[160];
-} nyxj_schema_issue;
+} fyxjn_schema_issue;
 
 typedef struct {
     int count;  /* Issues stored below */
-    int total;  /* Issues found (may exceed NYXJ_SCHEMA_MAX_ISSUES) */
-    nyxj_schema_issue issues[NYXJ_SCHEMA_MAX_ISSUES];
-} nyxj_schema_report;
+    int total;  /* Issues found (may exceed FYXJN_SCHEMA_MAX_ISSUES) */
+    fyxjn_schema_issue issues[FYXJN_SCHEMA_MAX_ISSUES];
+} fyxjn_schema_report;
 
 /* Returns true when `instance` matches `schema`. `report` may be NULL. */
-bool nyxj_schema_validate(const nyxj_value* schema, const nyxj_value* instance, nyxj_schema_report* report);
+bool fyxjn_schema_validate(const fyxjn_value* schema, const fyxjn_value* instance, fyxjn_schema_report* report);
 
 /* Convenience: parse both documents then validate. */
-bool nyxj_schema_validate_json(const char* schema_json, const char* instance_json, nyxj_schema_report* report,
-                               nyxj_error* err);
+bool fyxjn_schema_validate_json(const char* schema_json, const char* instance_json, fyxjn_schema_report* report,
+                               fyxjn_error* err);
 
 /* [{"path":..., "keyword":..., "message":...}, ...] */
-nyxj_value* nyxj_schema_report_to_value(const nyxj_schema_report* report);
+fyxjn_value* fyxjn_schema_report_to_value(const fyxjn_schema_report* report);
 
 #ifdef __cplusplus
 }

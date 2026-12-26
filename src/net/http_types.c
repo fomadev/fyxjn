@@ -11,9 +11,9 @@
 
 /* --- Route matching --- */
 
-static bool params_put(nyxj_request* req, size_t* used, const char* name, size_t nlen, const char* val, size_t vlen) {
+static bool params_put(fyxjn_request* req, size_t* used, const char* name, size_t nlen, const char* val, size_t vlen) {
     if (!req) return true;
-    if (req->param_count >= NYXJ_MAX_PARAMS || *used + nlen + vlen + 2 > sizeof(req->params_buf_)) return false;
+    if (req->param_count >= FYXJN_MAX_PARAMS || *used + nlen + vlen + 2 > sizeof(req->params_buf_)) return false;
     char* n = req->params_buf_ + *used;
     memcpy(n, name, nlen);
     n[nlen] = '\0';
@@ -27,7 +27,7 @@ static bool params_put(nyxj_request* req, size_t* used, const char* name, size_t
     return true;
 }
 
-bool nyxj_route_match(const char* pattern, const char* path, nyxj_request* req) {
+bool fyxjn_route_match(const char* pattern, const char* path, fyxjn_request* req) {
     if (!pattern || !path) return false;
     if (req) req->param_count = 0;
     size_t used = 0;
@@ -58,7 +58,7 @@ nomatch:
 
 /* --- Request helpers --- */
 
-const char* nyxj_req_param(const nyxj_request* req, const char* name) {
+const char* fyxjn_req_param(const fyxjn_request* req, const char* name) {
     if (!req || !name) return NULL;
     for (int i = 0; i < req->param_count; i++)
         if (strcmp(req->params[i].name, name) == 0) return req->params[i].value;
@@ -74,7 +74,7 @@ static bool ieq(const char* a, const char* b) {
     return *a == *b;
 }
 
-const char* nyxj_req_header(const nyxj_request* req, const char* name) {
+const char* fyxjn_req_header(const fyxjn_request* req, const char* name) {
     if (!req || !name) return NULL;
     for (int i = 0; i < req->header_count; i++)
         if (ieq(req->headers[i].name, name)) return req->headers[i].value;
@@ -88,7 +88,7 @@ static int hexval(char c) {
     return -1;
 }
 
-bool nyxj_req_query(const nyxj_request* req, const char* name, char* out, size_t out_size) {
+bool fyxjn_req_query(const fyxjn_request* req, const char* name, char* out, size_t out_size) {
     if (!req || !name || !out || !out_size || !req->query) return false;
     size_t nlen = strlen(name);
     const char* q = req->query;
@@ -115,31 +115,31 @@ bool nyxj_req_query(const nyxj_request* req, const char* name, char* out, size_t
     return false;
 }
 
-nyxj_value* nyxj_req_json(nyxj_request* req) {
+fyxjn_value* fyxjn_req_json(fyxjn_request* req) {
     if (!req) return NULL;
     if (req->json_parsed_) return req->json_;
     req->json_parsed_ = true;
-    nyxj_parse_options opts = req->app ? req->app->cfg.parse : nyxj_parse_options_default();
+    fyxjn_parse_options opts = req->app ? req->app->cfg.parse : fyxjn_parse_options_default();
     opts.arena = NULL;
-    uint64_t t0 = nyxj_now_ns();
-    nyxj_result r = nyxj_parse_ex(req->body ? req->body : "", req->body_len, &opts);
-    double secs = (double)(nyxj_now_ns() - t0) / 1e9;
+    uint64_t t0 = fyxjn_now_ns();
+    fyxjn_result r = fyxjn_parse_ex(req->body ? req->body : "", req->body_len, &opts);
+    double secs = (double)(fyxjn_now_ns() - t0) / 1e9;
     if (req->app) {
-        nyxj_metric_observe(req->app->m_parse_duration, secs);
-        nyxj_metric_add(req->app->m_parsed_bytes, (double)req->body_len);
-        if (!r.is_valid) nyxj_metric_inc(req->app->m_parse_errors);
+        fyxjn_metric_observe(req->app->m_parse_duration, secs);
+        fyxjn_metric_add(req->app->m_parsed_bytes, (double)req->body_len);
+        if (!r.is_valid) fyxjn_metric_inc(req->app->m_parse_errors);
     }
     req->json_ = r.root;
     req->json_error_ = r.error;
     return req->json_;
 }
 
-const nyxj_error* nyxj_req_json_error(const nyxj_request* req) { return req ? &req->json_error_ : NULL; }
+const fyxjn_error* fyxjn_req_json_error(const fyxjn_request* req) { return req ? &req->json_error_ : NULL; }
 
-const char* nyxj_req_id(const nyxj_request* req) { return req ? req->request_id_ : ""; }
-const char* nyxj_req_trace_id(const nyxj_request* req) { return req ? req->trace_id_ : ""; }
+const char* fyxjn_req_id(const fyxjn_request* req) { return req ? req->request_id_ : ""; }
+const char* fyxjn_req_trace_id(const fyxjn_request* req) { return req ? req->trace_id_ : ""; }
 
-bool nyxj_req_traceparent(const nyxj_request* req, char* out, size_t out_size) {
+bool fyxjn_req_traceparent(const fyxjn_request* req, char* out, size_t out_size) {
     if (!req || !out || out_size < 56 || !req->trace_id_[0]) return false;
     snprintf(out, out_size, "00-%s-%s-01", req->trace_id_, req->span_id_);
     return true;
@@ -147,7 +147,7 @@ bool nyxj_req_traceparent(const nyxj_request* req, char* out, size_t out_size) {
 
 /* --- Response helpers --- */
 
-static void set_body(nyxj_response* res, const void* data, size_t len) {
+static void set_body(fyxjn_response* res, const void* data, size_t len) {
     free(res->body);
     res->body = NULL;
     res->body_len = 0;
@@ -159,15 +159,15 @@ static void set_body(nyxj_response* res, const void* data, size_t len) {
     res->body_len = len;
 }
 
-static void set_type(nyxj_response* res, const char* ct) {
+static void set_type(fyxjn_response* res, const char* ct) {
     snprintf(res->content_type, sizeof(res->content_type), "%s", ct ? ct : "");
 }
 
-void nyxj_res_status(nyxj_response* res, int status) {
+void fyxjn_res_status(fyxjn_response* res, int status) {
     if (res) res->status = status;
 }
 
-void nyxj_res_header(nyxj_response* res, const char* name, const char* value) {
+void fyxjn_res_header(fyxjn_response* res, const char* name, const char* value) {
     if (!res || !name || !value) return;
     size_t used = strlen(res->headers);
     size_t need = strlen(name) + strlen(value) + 4;
@@ -184,28 +184,28 @@ void nyxj_res_header(nyxj_response* res, const char* name, const char* value) {
     *p = '\0';
 }
 
-void nyxj_res_bytes(nyxj_response* res, int status, const char* content_type, const void* data, size_t len) {
+void fyxjn_res_bytes(fyxjn_response* res, int status, const char* content_type, const void* data, size_t len) {
     if (!res) return;
     res->status = status;
     set_type(res, content_type);
     set_body(res, data, len);
 }
 
-void nyxj_res_text(nyxj_response* res, int status, const char* content_type, const char* text) {
-    nyxj_res_bytes(res, status, content_type ? content_type : "text/plain; charset=utf-8", text, text ? strlen(text) : 0);
+void fyxjn_res_text(fyxjn_response* res, int status, const char* content_type, const char* text) {
+    fyxjn_res_bytes(res, status, content_type ? content_type : "text/plain; charset=utf-8", text, text ? strlen(text) : 0);
 }
 
-void nyxj_res_json_str(nyxj_response* res, int status, const char* json) {
-    nyxj_res_bytes(res, status, "application/json", json, json ? strlen(json) : 0);
+void fyxjn_res_json_str(fyxjn_response* res, int status, const char* json) {
+    fyxjn_res_bytes(res, status, "application/json", json, json ? strlen(json) : 0);
 }
 
-void nyxj_res_json(nyxj_response* res, int status, nyxj_value* body) {
-    if (!res) { nyxj_free_value(body); return; }
+void fyxjn_res_json(fyxjn_response* res, int status, fyxjn_value* body) {
+    if (!res) { fyxjn_free_value(body); return; }
     size_t n = 0;
-    char* text = body ? nyxj_serialize_ex(body, NULL, &n) : NULL;
-    nyxj_free_value(body);
+    char* text = body ? fyxjn_serialize_ex(body, NULL, &n) : NULL;
+    fyxjn_free_value(body);
     if (!text) {
-        nyxj_res_json_str(res, 500, "{\"error\":\"out_of_memory\",\"message\":\"cannot serialize response\",\"status\":500}");
+        fyxjn_res_json_str(res, 500, "{\"error\":\"out_of_memory\",\"message\":\"cannot serialize response\",\"status\":500}");
         return;
     }
     free(res->body);
@@ -215,12 +215,12 @@ void nyxj_res_json(nyxj_response* res, int status, nyxj_value* body) {
     set_type(res, "application/json");
 }
 
-void nyxj_res_error(nyxj_response* res, int status, const char* code, const char* message) {
-    nyxj_value* o = nyxj_new_object();
+void fyxjn_res_error(fyxjn_response* res, int status, const char* code, const char* message) {
+    fyxjn_value* o = fyxjn_new_object();
     if (o) {
-        nyxj_object_set_string(o, "error", code ? code : "error");
-        nyxj_object_set_string(o, "message", message ? message : "");
-        nyxj_object_set_number(o, "status", status);
+        fyxjn_object_set_string(o, "error", code ? code : "error");
+        fyxjn_object_set_string(o, "message", message ? message : "");
+        fyxjn_object_set_number(o, "status", status);
     }
-    nyxj_res_json(res, status, o);
+    fyxjn_res_json(res, status, o);
 }
