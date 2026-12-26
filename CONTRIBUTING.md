@@ -1,6 +1,6 @@
-# Contributing to NyxJ Engine
+# Contributing to FyxJn Engine
 
-Thank you for considering a contribution to NyxJ. As a project managed by FomaDev, a Fordima Inc. company, we value professional,
+Thank you for considering a contribution to FyxJn. As a project managed by FomaDev, a Fordima Inc. company, we value professional,
 well-tested contributions that keep the engine fast and reliable.
 
 ## License Agreement
@@ -20,7 +20,7 @@ references.
 
 ### Reporting bugs
 * Search the existing issues first.
-* Include the NyxJ version (`nyxj version`), your platform, a minimal input that reproduces the problem
+* Include the FyxJn version (`fyxjn version`), your platform, a minimal input that reproduces the problem
   and the exact error (code, line and column).
 
 ### Suggesting enhancements
@@ -61,12 +61,12 @@ Add `!` after the type (`feat!: ...`) or a `BREAKING CHANGE:` footer for incompa
 * **Thread safety:** no hidden global state in the core; runtime modules protect shared state.
 * **Portability:** code must build on Linux, macOS and Windows (MinGW-w64); keep the core free of
   networking so it still compiles to WebAssembly.
-* **Style:** 4-space indentation, `snake_case`, the `nyxj_` prefix for public symbols, short comments that
+* **Style:** 4-space indentation, `snake_case`, the `fyxjn_` prefix for public symbols, short comments that
   explain why.
 
 ## Releases
 
-Maintainers release by pushing a `vX.Y.Z` tag that matches `NYXJ_VERSION` in `include/nyxj.h`. The
+Maintainers release by pushing a `vX.Y.Z` tag that matches `FYXJN_VERSION` in `include/fyxjn.h`. The
 pipeline builds every platform, runs the tests, and publishes a GitHub release with notes and assets.
 
 ## Contact

@@ -12,38 +12,38 @@
 #include <unistd.h>
 #endif
 
-#if defined(NYXJ_NO_THREADS)
+#if defined(FYXJN_NO_THREADS)
 
-void nyxj_mutex_init(nyxj_mutex* m) { (void)m; }
-void nyxj_mutex_lock(nyxj_mutex* m) { (void)m; }
-void nyxj_mutex_unlock(nyxj_mutex* m) { (void)m; }
-void nyxj_mutex_destroy(nyxj_mutex* m) { (void)m; }
-void nyxj_cond_init(nyxj_cond* c) { (void)c; }
-void nyxj_cond_wait(nyxj_cond* c, nyxj_mutex* m) { (void)c; (void)m; }
-bool nyxj_cond_timedwait(nyxj_cond* c, nyxj_mutex* m, unsigned ms) { (void)c; (void)m; (void)ms; return false; }
-void nyxj_cond_signal(nyxj_cond* c) { (void)c; }
-void nyxj_cond_broadcast(nyxj_cond* c) { (void)c; }
-void nyxj_cond_destroy(nyxj_cond* c) { (void)c; }
-bool nyxj_thread_create(nyxj_thread* t, nyxj_thread_fn fn, void* arg) { (void)t; (void)fn; (void)arg; return false; }
-void nyxj_thread_join(nyxj_thread t) { (void)t; }
+void fyxjn_mutex_init(fyxjn_mutex* m) { (void)m; }
+void fyxjn_mutex_lock(fyxjn_mutex* m) { (void)m; }
+void fyxjn_mutex_unlock(fyxjn_mutex* m) { (void)m; }
+void fyxjn_mutex_destroy(fyxjn_mutex* m) { (void)m; }
+void fyxjn_cond_init(fyxjn_cond* c) { (void)c; }
+void fyxjn_cond_wait(fyxjn_cond* c, fyxjn_mutex* m) { (void)c; (void)m; }
+bool fyxjn_cond_timedwait(fyxjn_cond* c, fyxjn_mutex* m, unsigned ms) { (void)c; (void)m; (void)ms; return false; }
+void fyxjn_cond_signal(fyxjn_cond* c) { (void)c; }
+void fyxjn_cond_broadcast(fyxjn_cond* c) { (void)c; }
+void fyxjn_cond_destroy(fyxjn_cond* c) { (void)c; }
+bool fyxjn_thread_create(fyxjn_thread* t, fyxjn_thread_fn fn, void* arg) { (void)t; (void)fn; (void)arg; return false; }
+void fyxjn_thread_join(fyxjn_thread t) { (void)t; }
 
 #elif defined(_WIN32)
 
-void nyxj_mutex_init(nyxj_mutex* m) { InitializeSRWLock(m); }
-void nyxj_mutex_lock(nyxj_mutex* m) { AcquireSRWLockExclusive(m); }
-void nyxj_mutex_unlock(nyxj_mutex* m) { ReleaseSRWLockExclusive(m); }
-void nyxj_mutex_destroy(nyxj_mutex* m) { (void)m; }
+void fyxjn_mutex_init(fyxjn_mutex* m) { InitializeSRWLock(m); }
+void fyxjn_mutex_lock(fyxjn_mutex* m) { AcquireSRWLockExclusive(m); }
+void fyxjn_mutex_unlock(fyxjn_mutex* m) { ReleaseSRWLockExclusive(m); }
+void fyxjn_mutex_destroy(fyxjn_mutex* m) { (void)m; }
 
-void nyxj_cond_init(nyxj_cond* c) { InitializeConditionVariable(c); }
-void nyxj_cond_wait(nyxj_cond* c, nyxj_mutex* m) { SleepConditionVariableSRW(c, m, INFINITE, 0); }
-bool nyxj_cond_timedwait(nyxj_cond* c, nyxj_mutex* m, unsigned ms) {
+void fyxjn_cond_init(fyxjn_cond* c) { InitializeConditionVariable(c); }
+void fyxjn_cond_wait(fyxjn_cond* c, fyxjn_mutex* m) { SleepConditionVariableSRW(c, m, INFINITE, 0); }
+bool fyxjn_cond_timedwait(fyxjn_cond* c, fyxjn_mutex* m, unsigned ms) {
     return SleepConditionVariableSRW(c, m, ms, 0) != 0;
 }
-void nyxj_cond_signal(nyxj_cond* c) { WakeConditionVariable(c); }
-void nyxj_cond_broadcast(nyxj_cond* c) { WakeAllConditionVariable(c); }
-void nyxj_cond_destroy(nyxj_cond* c) { (void)c; }
+void fyxjn_cond_signal(fyxjn_cond* c) { WakeConditionVariable(c); }
+void fyxjn_cond_broadcast(fyxjn_cond* c) { WakeAllConditionVariable(c); }
+void fyxjn_cond_destroy(fyxjn_cond* c) { (void)c; }
 
-typedef struct { nyxj_thread_fn fn; void* arg; } win_thread_start;
+typedef struct { fyxjn_thread_fn fn; void* arg; } win_thread_start;
 
 static DWORD WINAPI win_thread_entry(LPVOID p) {
     win_thread_start s = *(win_thread_start*)p;
@@ -52,7 +52,7 @@ static DWORD WINAPI win_thread_entry(LPVOID p) {
     return 0;
 }
 
-bool nyxj_thread_create(nyxj_thread* t, nyxj_thread_fn fn, void* arg) {
+bool fyxjn_thread_create(fyxjn_thread* t, fyxjn_thread_fn fn, void* arg) {
     win_thread_start* s = malloc(sizeof(*s));
     if (!s) return false;
     s->fn = fn; s->arg = arg;
@@ -61,21 +61,21 @@ bool nyxj_thread_create(nyxj_thread* t, nyxj_thread_fn fn, void* arg) {
     return true;
 }
 
-void nyxj_thread_join(nyxj_thread t) {
+void fyxjn_thread_join(fyxjn_thread t) {
     WaitForSingleObject(t, INFINITE);
     CloseHandle(t);
 }
 
 #else
 
-void nyxj_mutex_init(nyxj_mutex* m) { pthread_mutex_init(m, NULL); }
-void nyxj_mutex_lock(nyxj_mutex* m) { pthread_mutex_lock(m); }
-void nyxj_mutex_unlock(nyxj_mutex* m) { pthread_mutex_unlock(m); }
-void nyxj_mutex_destroy(nyxj_mutex* m) { pthread_mutex_destroy(m); }
+void fyxjn_mutex_init(fyxjn_mutex* m) { pthread_mutex_init(m, NULL); }
+void fyxjn_mutex_lock(fyxjn_mutex* m) { pthread_mutex_lock(m); }
+void fyxjn_mutex_unlock(fyxjn_mutex* m) { pthread_mutex_unlock(m); }
+void fyxjn_mutex_destroy(fyxjn_mutex* m) { pthread_mutex_destroy(m); }
 
-void nyxj_cond_init(nyxj_cond* c) { pthread_cond_init(c, NULL); }
-void nyxj_cond_wait(nyxj_cond* c, nyxj_mutex* m) { pthread_cond_wait(c, m); }
-bool nyxj_cond_timedwait(nyxj_cond* c, nyxj_mutex* m, unsigned ms) {
+void fyxjn_cond_init(fyxjn_cond* c) { pthread_cond_init(c, NULL); }
+void fyxjn_cond_wait(fyxjn_cond* c, fyxjn_mutex* m) { pthread_cond_wait(c, m); }
+bool fyxjn_cond_timedwait(fyxjn_cond* c, fyxjn_mutex* m, unsigned ms) {
     struct timespec ts;
     clock_gettime(CLOCK_REALTIME, &ts);
     ts.tv_sec += ms / 1000;
@@ -83,20 +83,20 @@ bool nyxj_cond_timedwait(nyxj_cond* c, nyxj_mutex* m, unsigned ms) {
     if (ts.tv_nsec >= 1000000000L) { ts.tv_sec++; ts.tv_nsec -= 1000000000L; }
     return pthread_cond_timedwait(c, m, &ts) == 0;
 }
-void nyxj_cond_signal(nyxj_cond* c) { pthread_cond_signal(c); }
-void nyxj_cond_broadcast(nyxj_cond* c) { pthread_cond_broadcast(c); }
-void nyxj_cond_destroy(nyxj_cond* c) { pthread_cond_destroy(c); }
+void fyxjn_cond_signal(fyxjn_cond* c) { pthread_cond_signal(c); }
+void fyxjn_cond_broadcast(fyxjn_cond* c) { pthread_cond_broadcast(c); }
+void fyxjn_cond_destroy(fyxjn_cond* c) { pthread_cond_destroy(c); }
 
-bool nyxj_thread_create(nyxj_thread* t, nyxj_thread_fn fn, void* arg) {
+bool fyxjn_thread_create(fyxjn_thread* t, fyxjn_thread_fn fn, void* arg) {
     return pthread_create(t, NULL, fn, arg) == 0;
 }
-void nyxj_thread_join(nyxj_thread t) { pthread_join(t, NULL); }
+void fyxjn_thread_join(fyxjn_thread t) { pthread_join(t, NULL); }
 
 #endif
 
 /* --- Clock & system helpers (available in every build) --- */
 
-int nyxj_cpu_count(void) {
+int fyxjn_cpu_count(void) {
 #if defined(_WIN32)
     SYSTEM_INFO si;
     GetSystemInfo(&si);
@@ -109,7 +109,7 @@ int nyxj_cpu_count(void) {
 #endif
 }
 
-uint64_t nyxj_now_ns(void) {
+uint64_t fyxjn_now_ns(void) {
 #if defined(_WIN32)
     static LARGE_INTEGER freq;
     LARGE_INTEGER now;
@@ -123,9 +123,9 @@ uint64_t nyxj_now_ns(void) {
 #endif
 }
 
-uint64_t nyxj_now_ms(void) { return nyxj_now_ns() / 1000000ULL; }
+uint64_t fyxjn_now_ms(void) { return fyxjn_now_ns() / 1000000ULL; }
 
-uint64_t nyxj_wall_ms(void) {
+uint64_t fyxjn_wall_ms(void) {
 #if defined(_WIN32)
     FILETIME ft;
     ULARGE_INTEGER u;
@@ -140,7 +140,7 @@ uint64_t nyxj_wall_ms(void) {
 #endif
 }
 
-void nyxj_sleep_ms(unsigned ms) {
+void fyxjn_sleep_ms(unsigned ms) {
 #if defined(_WIN32)
     Sleep(ms);
 #else

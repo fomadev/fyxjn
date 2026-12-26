@@ -2,10 +2,10 @@
 #define _CRT_SECURE_NO_WARNINGS
 #endif
 
-#include "../../include/nyxj_kv.h"
+#include "../../include/fyxjn_kv.h"
 #include "../common/thread.h"
 #include "../core/internal.h"
-#include "../../include/nyxj_log.h"
+#include "../../include/fyxjn_log.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -13,26 +13,26 @@
 
 #ifdef _WIN32
 #include <io.h>
-#define nyxj_fsync(f) _commit(_fileno(f))
+#define fyxjn_fsync(f) _commit(_fileno(f))
 #else
 #include <unistd.h>
-#define nyxj_fsync(f) fsync(fileno(f))
+#define fyxjn_fsync(f) fsync(fileno(f))
 #endif
 
 typedef struct entry {
     char* key;
     uint64_t hash;
-    nyxj_value* value;
+    fyxjn_value* value;
     uint64_t expires_at; /* Monotonic ms, 0 = never */
     struct entry* next;
 } entry;
 
-struct nyxj_kv {
-    nyxj_mutex lock;
+struct fyxjn_kv {
+    fyxjn_mutex lock;
     entry** buckets;
     size_t nbuckets;
     size_t count;
-    nyxj_kv_stats stats;
+    fyxjn_kv_stats stats;
     FILE* wal;        /* Write-ahead log, NULL when disabled */
     char* wal_path;
     bool wal_sync;
@@ -42,26 +42,26 @@ struct nyxj_kv {
 /* --- Write-ahead log records --- */
 
 /* Appends one record; called with the lock held, after the mutation succeeded. */
-static void wal_log(nyxj_kv* kv, const char* op, const char* key, const nyxj_value* value, uint64_t expires_at) {
+static void wal_log(fyxjn_kv* kv, const char* op, const char* key, const fyxjn_value* value, uint64_t expires_at) {
     if (!kv->wal) return;
-    nyxj_value* rec = nyxj_new_object();
+    fyxjn_value* rec = fyxjn_new_object();
     if (!rec) return;
-    nyxj_object_set_string(rec, "op", op);
-    if (key) nyxj_object_set_string(rec, "k", key);
-    if (value) nyxj_object_set(rec, "v", nyxj_clone(value));
+    fyxjn_object_set_string(rec, "op", op);
+    if (key) fyxjn_object_set_string(rec, "k", key);
+    if (value) fyxjn_object_set(rec, "v", fyxjn_clone(value));
     if (expires_at) { /* Monotonic deadline -> wall clock, so replay works after a restart */
-        uint64_t now = nyxj_now_ms();
+        uint64_t now = fyxjn_now_ms();
         uint64_t left = expires_at > now ? expires_at - now : 0;
-        nyxj_object_set_number(rec, "exp", (double)(nyxj_wall_ms() + left));
+        fyxjn_object_set_number(rec, "exp", (double)(fyxjn_wall_ms() + left));
     }
     size_t len = 0;
-    char* line = nyxj_serialize_ex(rec, NULL, &len);
-    nyxj_free_value(rec);
+    char* line = fyxjn_serialize_ex(rec, NULL, &len);
+    fyxjn_free_value(rec);
     if (!line) return;
     fwrite(line, 1, len, kv->wal);
     fputc('\n', kv->wal);
     fflush(kv->wal);
-    if (kv->wal_sync) nyxj_fsync(kv->wal);
+    if (kv->wal_sync) fyxjn_fsync(kv->wal);
     free(line);
 }
 
@@ -76,25 +76,25 @@ static uint64_t hash_key(const char* s) {
 
 static void entry_free(entry* e) {
     free(e->key);
-    nyxj_free_value(e->value);
+    fyxjn_free_value(e->value);
     free(e);
 }
 
 static bool expired(const entry* e, uint64_t now) { return e->expires_at && e->expires_at <= now; }
 
-nyxj_kv* nyxj_kv_create(size_t initial_capacity) {
-    nyxj_kv* kv = calloc(1, sizeof(*kv));
+fyxjn_kv* fyxjn_kv_create(size_t initial_capacity) {
+    fyxjn_kv* kv = calloc(1, sizeof(*kv));
     if (!kv) return NULL;
     size_t n = 16;
     while (n < initial_capacity) n *= 2;
     kv->buckets = calloc(n, sizeof(entry*));
     if (!kv->buckets) { free(kv); return NULL; }
     kv->nbuckets = n;
-    nyxj_mutex_init(&kv->lock);
+    fyxjn_mutex_init(&kv->lock);
     return kv;
 }
 
-static void clear_locked(nyxj_kv* kv) {
+static void clear_locked(fyxjn_kv* kv) {
     for (size_t i = 0; i < kv->nbuckets; i++) {
         entry* e = kv->buckets[i];
         while (e) { entry* n = e->next; entry_free(e); e = n; }
@@ -103,16 +103,16 @@ static void clear_locked(nyxj_kv* kv) {
     kv->count = 0;
 }
 
-void nyxj_kv_destroy(nyxj_kv* kv) {
+void fyxjn_kv_destroy(fyxjn_kv* kv) {
     if (!kv) return;
-    nyxj_kv_wal_close(kv);
+    fyxjn_kv_wal_close(kv);
     clear_locked(kv);
     free(kv->buckets);
-    nyxj_mutex_destroy(&kv->lock);
+    fyxjn_mutex_destroy(&kv->lock);
     free(kv);
 }
 
-static void grow_locked(nyxj_kv* kv) {
+static void grow_locked(fyxjn_kv* kv) {
     size_t n = kv->nbuckets * 2;
     entry** nb = calloc(n, sizeof(entry*));
     if (!nb) return;
@@ -132,10 +132,10 @@ static void grow_locked(nyxj_kv* kv) {
 }
 
 /* Finds a live entry; lazily evicts it when expired. */
-static entry* find_locked(nyxj_kv* kv, const char* key, entry*** link_out) {
+static entry* find_locked(fyxjn_kv* kv, const char* key, entry*** link_out) {
     uint64_t h = hash_key(key);
     entry** link = &kv->buckets[h & (kv->nbuckets - 1)];
-    uint64_t now = nyxj_now_ms();
+    uint64_t now = fyxjn_now_ms();
     while (*link) {
         entry* e = *link;
         if (e->hash == h && strcmp(e->key, key) == 0) {
@@ -154,19 +154,19 @@ static entry* find_locked(nyxj_kv* kv, const char* key, entry*** link_out) {
     return NULL;
 }
 
-static bool set_locked(nyxj_kv* kv, const char* key, nyxj_value* owned, uint64_t ttl_ms) {
+static bool set_locked(fyxjn_kv* kv, const char* key, fyxjn_value* owned, uint64_t ttl_ms) {
     entry* e = find_locked(kv, key, NULL);
-    uint64_t exp = ttl_ms ? nyxj_now_ms() + ttl_ms : 0;
+    uint64_t exp = ttl_ms ? fyxjn_now_ms() + ttl_ms : 0;
     kv->stats.sets++;
     if (e) {
-        nyxj_free_value(e->value);
+        fyxjn_free_value(e->value);
         e->value = owned;
         e->expires_at = exp;
         return true;
     }
     e = calloc(1, sizeof(entry));
     if (!e) return false;
-    e->key = nyxj_strdup(key);
+    e->key = fyxjn_strdup(key);
     if (!e->key) { free(e); return false; }
     e->hash = hash_key(key);
     e->value = owned;
@@ -179,35 +179,35 @@ static bool set_locked(nyxj_kv* kv, const char* key, nyxj_value* owned, uint64_t
     return true;
 }
 
-bool nyxj_kv_set(nyxj_kv* kv, const char* key, const nyxj_value* value, uint64_t ttl_ms) {
+bool fyxjn_kv_set(fyxjn_kv* kv, const char* key, const fyxjn_value* value, uint64_t ttl_ms) {
     if (!kv || !key || !value) return false;
-    nyxj_value* copy = nyxj_clone(value);
+    fyxjn_value* copy = fyxjn_clone(value);
     if (!copy) return false;
-    nyxj_mutex_lock(&kv->lock);
+    fyxjn_mutex_lock(&kv->lock);
     bool ok = set_locked(kv, key, copy, ttl_ms);
     if (ok && kv->wal) {
         entry* e = find_locked(kv, key, NULL);
         if (e) wal_log(kv, "set", key, e->value, e->expires_at);
     }
-    nyxj_mutex_unlock(&kv->lock);
-    if (!ok) nyxj_free_value(copy);
+    fyxjn_mutex_unlock(&kv->lock);
+    if (!ok) fyxjn_free_value(copy);
     return ok;
 }
 
-nyxj_value* nyxj_kv_get(nyxj_kv* kv, const char* key) {
+fyxjn_value* fyxjn_kv_get(fyxjn_kv* kv, const char* key) {
     if (!kv || !key) return NULL;
-    nyxj_mutex_lock(&kv->lock);
+    fyxjn_mutex_lock(&kv->lock);
     entry* e = find_locked(kv, key, NULL);
-    nyxj_value* out = e ? nyxj_clone(e->value) : NULL;
+    fyxjn_value* out = e ? fyxjn_clone(e->value) : NULL;
     if (e) kv->stats.hits++;
     else kv->stats.misses++;
-    nyxj_mutex_unlock(&kv->lock);
+    fyxjn_mutex_unlock(&kv->lock);
     return out;
 }
 
-bool nyxj_kv_del(nyxj_kv* kv, const char* key) {
+bool fyxjn_kv_del(fyxjn_kv* kv, const char* key) {
     if (!kv || !key) return false;
-    nyxj_mutex_lock(&kv->lock);
+    fyxjn_mutex_lock(&kv->lock);
     entry** link;
     entry* e = find_locked(kv, key, &link);
     if (e) {
@@ -216,105 +216,105 @@ bool nyxj_kv_del(nyxj_kv* kv, const char* key) {
         kv->count--;
         wal_log(kv, "del", key, NULL, 0);
     }
-    nyxj_mutex_unlock(&kv->lock);
+    fyxjn_mutex_unlock(&kv->lock);
     return e != NULL;
 }
 
-bool nyxj_kv_exists(nyxj_kv* kv, const char* key) {
+bool fyxjn_kv_exists(fyxjn_kv* kv, const char* key) {
     if (!kv || !key) return false;
-    nyxj_mutex_lock(&kv->lock);
+    fyxjn_mutex_lock(&kv->lock);
     bool found = find_locked(kv, key, NULL) != NULL;
-    nyxj_mutex_unlock(&kv->lock);
+    fyxjn_mutex_unlock(&kv->lock);
     return found;
 }
 
-bool nyxj_kv_incr(nyxj_kv* kv, const char* key, double delta, double* result) {
+bool fyxjn_kv_incr(fyxjn_kv* kv, const char* key, double delta, double* result) {
     if (!kv || !key) return false;
     bool ok = true;
-    nyxj_mutex_lock(&kv->lock);
+    fyxjn_mutex_lock(&kv->lock);
     entry* e = find_locked(kv, key, NULL);
     if (e) {
-        if (e->value->type != NYXJ_NUMBER) ok = false;
+        if (e->value->type != FYXJN_NUMBER) ok = false;
         else {
             e->value->as.number += delta;
             if (result) *result = e->value->as.number;
         }
     } else {
-        nyxj_value* v = nyxj_new_number(delta);
+        fyxjn_value* v = fyxjn_new_number(delta);
         ok = v && set_locked(kv, key, v, 0);
-        if (!ok) nyxj_free_value(v);
+        if (!ok) fyxjn_free_value(v);
         else if (result) *result = delta;
     }
     if (ok && kv->wal) { /* Logged as the resulting value: replay stays idempotent */
         entry* cur = find_locked(kv, key, NULL);
         if (cur) wal_log(kv, "set", key, cur->value, cur->expires_at);
     }
-    nyxj_mutex_unlock(&kv->lock);
+    fyxjn_mutex_unlock(&kv->lock);
     return ok;
 }
 
-bool nyxj_kv_expire(nyxj_kv* kv, const char* key, uint64_t ttl_ms) {
+bool fyxjn_kv_expire(fyxjn_kv* kv, const char* key, uint64_t ttl_ms) {
     if (!kv || !key) return false;
-    nyxj_mutex_lock(&kv->lock);
+    fyxjn_mutex_lock(&kv->lock);
     entry* e = find_locked(kv, key, NULL);
     if (e) {
-        e->expires_at = ttl_ms ? nyxj_now_ms() + ttl_ms : 0;
+        e->expires_at = ttl_ms ? fyxjn_now_ms() + ttl_ms : 0;
         wal_log(kv, "set", key, e->value, e->expires_at);
     }
-    nyxj_mutex_unlock(&kv->lock);
+    fyxjn_mutex_unlock(&kv->lock);
     return e != NULL;
 }
 
-int64_t nyxj_kv_ttl(nyxj_kv* kv, const char* key) {
+int64_t fyxjn_kv_ttl(fyxjn_kv* kv, const char* key) {
     if (!kv || !key) return -2;
-    nyxj_mutex_lock(&kv->lock);
+    fyxjn_mutex_lock(&kv->lock);
     entry* e = find_locked(kv, key, NULL);
     int64_t out = -2;
     if (e && e->expires_at) {
-        int64_t left = (int64_t)e->expires_at - (int64_t)nyxj_now_ms();
+        int64_t left = (int64_t)e->expires_at - (int64_t)fyxjn_now_ms();
         out = left < 0 ? 0 : left;
     } else if (e) {
         out = -1;
     }
-    nyxj_mutex_unlock(&kv->lock);
+    fyxjn_mutex_unlock(&kv->lock);
     return out;
 }
 
-size_t nyxj_kv_count(nyxj_kv* kv) {
+size_t fyxjn_kv_count(fyxjn_kv* kv) {
     if (!kv) return 0;
-    nyxj_mutex_lock(&kv->lock);
+    fyxjn_mutex_lock(&kv->lock);
     size_t n = kv->count;
-    nyxj_mutex_unlock(&kv->lock);
+    fyxjn_mutex_unlock(&kv->lock);
     return n;
 }
 
 static int cmp_str_values(const void* a, const void* b) {
-    const nyxj_value* x = *(const nyxj_value* const*)a;
-    const nyxj_value* y = *(const nyxj_value* const*)b;
+    const fyxjn_value* x = *(const fyxjn_value* const*)a;
+    const fyxjn_value* y = *(const fyxjn_value* const*)b;
     return strcmp(x->as.string, y->as.string);
 }
 
-nyxj_value* nyxj_kv_keys(nyxj_kv* kv, const char* prefix) {
-    nyxj_value* arr = nyxj_new_array();
+fyxjn_value* fyxjn_kv_keys(fyxjn_kv* kv, const char* prefix) {
+    fyxjn_value* arr = fyxjn_new_array();
     if (!kv || !arr) return arr;
     size_t plen = prefix ? strlen(prefix) : 0;
-    uint64_t now = nyxj_now_ms();
-    nyxj_mutex_lock(&kv->lock);
+    uint64_t now = fyxjn_now_ms();
+    fyxjn_mutex_lock(&kv->lock);
     for (size_t i = 0; i < kv->nbuckets; i++)
         for (entry* e = kv->buckets[i]; e; e = e->next)
             if (!expired(e, now) && (plen == 0 || strncmp(e->key, prefix, plen) == 0))
-                nyxj_array_push(arr, nyxj_new_string(e->key));
-    nyxj_mutex_unlock(&kv->lock);
+                fyxjn_array_push(arr, fyxjn_new_string(e->key));
+    fyxjn_mutex_unlock(&kv->lock);
     if (arr->as.array.count > 1)
-        qsort(arr->as.array.items, (size_t)arr->as.array.count, sizeof(nyxj_value*), cmp_str_values);
+        qsort(arr->as.array.items, (size_t)arr->as.array.count, sizeof(fyxjn_value*), cmp_str_values);
     return arr;
 }
 
-size_t nyxj_kv_sweep(nyxj_kv* kv) {
+size_t fyxjn_kv_sweep(fyxjn_kv* kv) {
     if (!kv) return 0;
     size_t removed = 0;
-    uint64_t now = nyxj_now_ms();
-    nyxj_mutex_lock(&kv->lock);
+    uint64_t now = fyxjn_now_ms();
+    fyxjn_mutex_lock(&kv->lock);
     for (size_t i = 0; i < kv->nbuckets; i++) {
         entry** link = &kv->buckets[i];
         while (*link) {
@@ -330,109 +330,109 @@ size_t nyxj_kv_sweep(nyxj_kv* kv) {
         }
     }
     kv->stats.expired += removed;
-    nyxj_mutex_unlock(&kv->lock);
+    fyxjn_mutex_unlock(&kv->lock);
     return removed;
 }
 
-void nyxj_kv_clear(nyxj_kv* kv) {
+void fyxjn_kv_clear(fyxjn_kv* kv) {
     if (!kv) return;
-    nyxj_mutex_lock(&kv->lock);
+    fyxjn_mutex_lock(&kv->lock);
     clear_locked(kv);
     wal_log(kv, "clear", NULL, NULL, 0);
-    nyxj_mutex_unlock(&kv->lock);
+    fyxjn_mutex_unlock(&kv->lock);
 }
 
-void nyxj_kv_stats_get(nyxj_kv* kv, nyxj_kv_stats* out) {
+void fyxjn_kv_stats_get(fyxjn_kv* kv, fyxjn_kv_stats* out) {
     if (!kv || !out) return;
-    nyxj_mutex_lock(&kv->lock);
+    fyxjn_mutex_lock(&kv->lock);
     *out = kv->stats;
     out->keys = kv->count;
-    nyxj_mutex_unlock(&kv->lock);
+    fyxjn_mutex_unlock(&kv->lock);
 }
 
 /* Serializes the live entries; called with the lock held. */
-static char* snapshot_locked(nyxj_kv* kv) {
-    nyxj_value* snap = nyxj_new_object();
+static char* snapshot_locked(fyxjn_kv* kv) {
+    fyxjn_value* snap = fyxjn_new_object();
     if (!snap) return NULL;
-    uint64_t now = nyxj_now_ms();
+    uint64_t now = fyxjn_now_ms();
     for (size_t i = 0; i < kv->nbuckets; i++) {
         for (entry* e = kv->buckets[i]; e; e = e->next) {
             if (expired(e, now)) continue;
-            nyxj_value* rec = nyxj_new_object();
+            fyxjn_value* rec = fyxjn_new_object();
             if (!rec) continue;
-            nyxj_object_set(rec, "value", nyxj_clone(e->value));
-            if (e->expires_at) nyxj_object_set_number(rec, "ttl_ms", (double)(e->expires_at - now));
-            nyxj_object_set(snap, e->key, rec);
+            fyxjn_object_set(rec, "value", fyxjn_clone(e->value));
+            if (e->expires_at) fyxjn_object_set_number(rec, "ttl_ms", (double)(e->expires_at - now));
+            fyxjn_object_set(snap, e->key, rec);
         }
     }
-    char* text = nyxj_serialize(snap);
-    nyxj_free_value(snap);
+    char* text = fyxjn_serialize(snap);
+    fyxjn_free_value(snap);
     return text;
 }
 
 /* Writes to a temporary file then renames it: a crash never leaves a torn file. */
-static bool write_atomic(const char* path, const char* text, size_t len, nyxj_error* err) {
+static bool write_atomic(const char* path, const char* text, size_t len, fyxjn_error* err) {
     size_t plen = strlen(path);
     char* tmp = malloc(plen + 5);
-    if (!tmp) { nyxj_error_set(err, NYXJ_ERR_OUT_OF_MEMORY, NULL); return false; }
+    if (!tmp) { fyxjn_error_set(err, FYXJN_ERR_OUT_OF_MEMORY, NULL); return false; }
     memcpy(tmp, path, plen);
     memcpy(tmp + plen, ".tmp", 5);
     FILE* f = fopen(tmp, "wb");
     bool ok = f && fwrite(text, 1, len, f) == len;
     if (f && fflush(f) != 0) ok = false;
-    if (f && ok) nyxj_fsync(f);
+    if (f && ok) fyxjn_fsync(f);
     if (f && fclose(f) != 0) ok = false;
     if (ok) {
         remove(path);
         ok = rename(tmp, path) == 0;
     }
     if (!ok) {
-        nyxj_error_set(err, NYXJ_ERR_IO, "cannot write '%s': %s", path, strerror(errno));
+        fyxjn_error_set(err, FYXJN_ERR_IO, "cannot write '%s': %s", path, strerror(errno));
         remove(tmp);
     }
     free(tmp);
     return ok;
 }
 
-bool nyxj_kv_save(nyxj_kv* kv, const char* path, nyxj_error* err) {
-    nyxj_error_clear(err);
-    if (!kv || !path) { nyxj_error_set(err, NYXJ_ERR_NULL_INPUT, NULL); return false; }
-    nyxj_mutex_lock(&kv->lock);
+bool fyxjn_kv_save(fyxjn_kv* kv, const char* path, fyxjn_error* err) {
+    fyxjn_error_clear(err);
+    if (!kv || !path) { fyxjn_error_set(err, FYXJN_ERR_NULL_INPUT, NULL); return false; }
+    fyxjn_mutex_lock(&kv->lock);
     char* text = snapshot_locked(kv);
-    nyxj_mutex_unlock(&kv->lock);
-    if (!text) { nyxj_error_set(err, NYXJ_ERR_OUT_OF_MEMORY, NULL); return false; }
+    fyxjn_mutex_unlock(&kv->lock);
+    if (!text) { fyxjn_error_set(err, FYXJN_ERR_OUT_OF_MEMORY, NULL); return false; }
     bool ok = write_atomic(path, text, strlen(text), err);
     free(text);
     return ok;
 }
 
-bool nyxj_kv_load(nyxj_kv* kv, const char* path, nyxj_error* err) {
-    nyxj_error_clear(err);
-    if (!kv || !path) { nyxj_error_set(err, NYXJ_ERR_NULL_INPUT, NULL); return false; }
-    nyxj_value* snap = nyxj_parse_file(path, NULL, err);
+bool fyxjn_kv_load(fyxjn_kv* kv, const char* path, fyxjn_error* err) {
+    fyxjn_error_clear(err);
+    if (!kv || !path) { fyxjn_error_set(err, FYXJN_ERR_NULL_INPUT, NULL); return false; }
+    fyxjn_value* snap = fyxjn_parse_file(path, NULL, err);
     if (!snap) return false;
-    if (snap->type != NYXJ_OBJECT) {
-        nyxj_free_value(snap);
-        nyxj_error_set(err, NYXJ_ERR_TYPE_MISMATCH, "snapshot root must be an object");
+    if (snap->type != FYXJN_OBJECT) {
+        fyxjn_free_value(snap);
+        fyxjn_error_set(err, FYXJN_ERR_TYPE_MISMATCH, "snapshot root must be an object");
         return false;
     }
-    for (nyxj_pair* p = snap->as.object.pairs; p; p = p->next) {
-        const nyxj_value* val = nyxj_get_member(p->value, "value");
+    for (fyxjn_pair* p = snap->as.object.pairs; p; p = p->next) {
+        const fyxjn_value* val = fyxjn_get_member(p->value, "value");
         if (!val) continue;
-        const nyxj_value* ttl = nyxj_get_member(p->value, "ttl_ms");
-        uint64_t t = (ttl && ttl->type == NYXJ_NUMBER && ttl->as.number > 0) ? (uint64_t)ttl->as.number : 0;
-        nyxj_kv_set(kv, p->key, val, t);
+        const fyxjn_value* ttl = fyxjn_get_member(p->value, "ttl_ms");
+        uint64_t t = (ttl && ttl->type == FYXJN_NUMBER && ttl->as.number > 0) ? (uint64_t)ttl->as.number : 0;
+        fyxjn_kv_set(kv, p->key, val, t);
     }
-    nyxj_free_value(snap);
+    fyxjn_free_value(snap);
     return true;
 }
 
 /* --- Write-ahead log --- */
 
 /* Applies one WAL record (lock held, WAL detached). Returns false on a malformed record. */
-static bool wal_apply(nyxj_kv* kv, const nyxj_value* rec) {
-    const char* op = nyxj_get_string(rec, "op");
-    const char* key = nyxj_get_string(rec, "k");
+static bool wal_apply(fyxjn_kv* kv, const fyxjn_value* rec) {
+    const char* op = fyxjn_get_string(rec, "op");
+    const char* key = fyxjn_get_string(rec, "k");
     if (!op) return false;
     if (strcmp(op, "clear") == 0) {
         clear_locked(kv);
@@ -450,12 +450,12 @@ static bool wal_apply(nyxj_kv* kv, const nyxj_value* rec) {
         return true;
     }
     if (strcmp(op, "set") == 0) {
-        const nyxj_value* v = nyxj_get_member(rec, "v");
+        const fyxjn_value* v = fyxjn_get_member(rec, "v");
         if (!v) return false;
         uint64_t ttl = 0;
-        const nyxj_value* exp = nyxj_get_member(rec, "exp");
-        if (exp && exp->type == NYXJ_NUMBER) {
-            double left = exp->as.number - (double)nyxj_wall_ms();
+        const fyxjn_value* exp = fyxjn_get_member(rec, "exp");
+        if (exp && exp->type == FYXJN_NUMBER) {
+            double left = exp->as.number - (double)fyxjn_wall_ms();
             if (left <= 0) { /* Already expired: make sure no older value survives */
                 entry** link;
                 entry* e = find_locked(kv, key, &link);
@@ -468,24 +468,24 @@ static bool wal_apply(nyxj_kv* kv, const nyxj_value* rec) {
             }
             ttl = (uint64_t)left;
         }
-        nyxj_value* copy = nyxj_clone(v);
+        fyxjn_value* copy = fyxjn_clone(v);
         if (!copy) return false;
-        if (!set_locked(kv, key, copy, ttl)) { nyxj_free_value(copy); return false; }
+        if (!set_locked(kv, key, copy, ttl)) { fyxjn_free_value(copy); return false; }
         kv->stats.sets--; /* Replay is not client traffic */
         return true;
     }
     return false;
 }
 
-bool nyxj_kv_wal_open(nyxj_kv* kv, const char* path, bool sync, nyxj_error* err) {
-    nyxj_error_clear(err);
-    if (!kv || !path) { nyxj_error_set(err, NYXJ_ERR_NULL_INPUT, NULL); return false; }
-    nyxj_kv_wal_close(kv);
+bool fyxjn_kv_wal_open(fyxjn_kv* kv, const char* path, bool sync, fyxjn_error* err) {
+    fyxjn_error_clear(err);
+    if (!kv || !path) { fyxjn_error_set(err, FYXJN_ERR_NULL_INPUT, NULL); return false; }
+    fyxjn_kv_wal_close(kv);
 
     size_t len = 0, good = 0, applied = 0;
-    nyxj_error rerr;
-    char* data = nyxj_read_file(path, &len, &rerr); /* Missing file: fresh log */
-    nyxj_mutex_lock(&kv->lock);
+    fyxjn_error rerr;
+    char* data = fyxjn_read_file(path, &len, &rerr); /* Missing file: fresh log */
+    fyxjn_mutex_lock(&kv->lock);
     if (data) {
         size_t pos = 0;
         while (pos < len) {
@@ -493,9 +493,9 @@ bool nyxj_kv_wal_open(nyxj_kv* kv, const char* path, bool sync, nyxj_error* err)
             if (!nl) break; /* Torn last record: no newline */
             size_t n = (size_t)(nl - (data + pos));
             if (n > 0) {
-                nyxj_result r = nyxj_parse_n(data + pos, n);
-                bool ok = r.is_valid && r.root->type == NYXJ_OBJECT && wal_apply(kv, r.root);
-                nyxj_free_value(r.root);
+                fyxjn_result r = fyxjn_parse_n(data + pos, n);
+                bool ok = r.is_valid && r.root->type == FYXJN_OBJECT && wal_apply(kv, r.root);
+                fyxjn_free_value(r.root);
                 if (!ok) break;
                 applied++;
             }
@@ -504,61 +504,61 @@ bool nyxj_kv_wal_open(nyxj_kv* kv, const char* path, bool sync, nyxj_error* err)
         }
     }
     kv->wal_replayed = applied;
-    nyxj_mutex_unlock(&kv->lock);
+    fyxjn_mutex_unlock(&kv->lock);
 
     bool ok = true;
     if (data && good < len) { /* Drop the damaged tail so new records start on a clean line */
         ok = write_atomic(path, data, good, err);
-        if (ok) NYXJ_WARN("kv", "WAL %s: discarded %lu damaged trailing bytes", path, (unsigned long)(len - good));
+        if (ok) FYXJN_WARN("kv", "WAL %s: discarded %lu damaged trailing bytes", path, (unsigned long)(len - good));
     }
     free(data);
     if (!ok) return false;
 
     FILE* f = fopen(path, "ab");
     if (!f) {
-        nyxj_error_set(err, NYXJ_ERR_IO, "cannot open WAL '%s': %s", path, strerror(errno));
+        fyxjn_error_set(err, FYXJN_ERR_IO, "cannot open WAL '%s': %s", path, strerror(errno));
         return false;
     }
-    char* p = nyxj_strdup(path);
-    if (!p) { fclose(f); nyxj_error_set(err, NYXJ_ERR_OUT_OF_MEMORY, NULL); return false; }
-    nyxj_mutex_lock(&kv->lock);
+    char* p = fyxjn_strdup(path);
+    if (!p) { fclose(f); fyxjn_error_set(err, FYXJN_ERR_OUT_OF_MEMORY, NULL); return false; }
+    fyxjn_mutex_lock(&kv->lock);
     kv->wal = f;
     kv->wal_path = p;
     kv->wal_sync = sync;
-    nyxj_mutex_unlock(&kv->lock);
+    fyxjn_mutex_unlock(&kv->lock);
     return true;
 }
 
-void nyxj_kv_wal_close(nyxj_kv* kv) {
+void fyxjn_kv_wal_close(fyxjn_kv* kv) {
     if (!kv) return;
-    nyxj_mutex_lock(&kv->lock);
+    fyxjn_mutex_lock(&kv->lock);
     if (kv->wal) fclose(kv->wal);
     kv->wal = NULL;
     free(kv->wal_path);
     kv->wal_path = NULL;
-    nyxj_mutex_unlock(&kv->lock);
+    fyxjn_mutex_unlock(&kv->lock);
 }
 
-size_t nyxj_kv_wal_replayed(const nyxj_kv* kv) { return kv ? kv->wal_replayed : 0; }
+size_t fyxjn_kv_wal_replayed(const fyxjn_kv* kv) { return kv ? kv->wal_replayed : 0; }
 
-bool nyxj_kv_checkpoint(nyxj_kv* kv, const char* snapshot_path, nyxj_error* err) {
-    nyxj_error_clear(err);
-    if (!kv || !snapshot_path) { nyxj_error_set(err, NYXJ_ERR_NULL_INPUT, NULL); return false; }
-    nyxj_mutex_lock(&kv->lock);
+bool fyxjn_kv_checkpoint(fyxjn_kv* kv, const char* snapshot_path, fyxjn_error* err) {
+    fyxjn_error_clear(err);
+    if (!kv || !snapshot_path) { fyxjn_error_set(err, FYXJN_ERR_NULL_INPUT, NULL); return false; }
+    fyxjn_mutex_lock(&kv->lock);
     char* text = snapshot_locked(kv);
     bool ok = text != NULL;
-    if (!ok) nyxj_error_set(err, NYXJ_ERR_OUT_OF_MEMORY, NULL);
+    if (!ok) fyxjn_error_set(err, FYXJN_ERR_OUT_OF_MEMORY, NULL);
     if (ok) ok = write_atomic(snapshot_path, text, strlen(text), err);
     if (ok && kv->wal) { /* The snapshot is durable: start a new, empty log */
         FILE* f = freopen(kv->wal_path, "wb", kv->wal);
         if (f) f = freopen(kv->wal_path, "ab", f);
         kv->wal = f;
         if (!f) {
-            nyxj_error_set(err, NYXJ_ERR_IO, "cannot truncate WAL '%s': %s", kv->wal_path, strerror(errno));
+            fyxjn_error_set(err, FYXJN_ERR_IO, "cannot truncate WAL '%s': %s", kv->wal_path, strerror(errno));
             ok = false;
         }
     }
-    nyxj_mutex_unlock(&kv->lock);
+    fyxjn_mutex_unlock(&kv->lock);
     free(text);
     return ok;
 }

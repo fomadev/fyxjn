@@ -12,26 +12,26 @@ esac
 PORT=${PORT:-18980}
 BASE="http://127.0.0.1:$PORT"
 
-"$BIN/nyxj$EXE" version
+"$BIN/fyxjn$EXE" version
 
-fixed=$(printf '%s' "{name: 'NyxJ', tags: ['fast' 'small',], ok: True}" | "$BIN/nyxj$EXE" repair --indent 0 2>/dev/null)
-[ "$fixed" = '{"name":"NyxJ","tags":["fast","small"],"ok":true}' ] || { echo "FAIL repair: $fixed"; exit 1; }
+fixed=$(printf '%s' "{name: 'FyxJn', tags: ['fast' 'small',], ok: True}" | "$BIN/fyxjn$EXE" repair --indent 0 2>/dev/null)
+[ "$fixed" = '{"name":"FyxJn","tags":["fast","small"],"ok":true}' ] || { echo "FAIL repair: $fixed"; exit 1; }
 echo "ok   cli repair"
 
-sorted=$(printf '{"b":1,"a":"\303\251"}' | "$BIN/nyxj$EXE" minify --sort-keys --ascii)
+sorted=$(printf '{"b":1,"a":"\303\251"}' | "$BIN/fyxjn$EXE" minify --sort-keys --ascii)
 [ "$sorted" = '{"a":"\u00e9","b":1}' ] || { echo "FAIL cli sort-keys/ascii: $sorted"; exit 1; }
 echo "ok   cli sort-keys ascii"
 
 printf '{"ok":true}' > smoke_good.json
 printf '{"ok":' > smoke_bad.json
-if "$BIN/nyxj$EXE" validate smoke_good.json smoke_bad.json >/dev/null 2>&1; then
+if "$BIN/fyxjn$EXE" validate smoke_good.json smoke_bad.json >/dev/null 2>&1; then
   echo "FAIL cli validate should fail on an invalid file"; exit 1
 fi
-"$BIN/nyxj$EXE" validate smoke_good.json smoke_good.json >/dev/null || { echo "FAIL cli validate"; exit 1; }
+"$BIN/fyxjn$EXE" validate smoke_good.json smoke_good.json >/dev/null || { echo "FAIL cli validate"; exit 1; }
 rm -f smoke_good.json smoke_bad.json
 echo "ok   cli validate (multi-file exit codes)"
 
-"$BIN/nyxj-server$EXE" --port "$PORT" --plugin "$BIN/plugins/hello_plugin$SO" --no-access-log --log-level warn &
+"$BIN/fyxjn-server$EXE" --port "$PORT" --plugin "$BIN/plugins/hello_plugin$SO" --no-access-log --log-level warn &
 PID=$!
 trap 'kill $PID 2>/dev/null || true' EXIT
 for _ in $(seq 1 100); do
@@ -67,7 +67,7 @@ out=$(curl -s -X POST --data-binary @msgpack.bin "$BASE/api/msgpack/decode")
 rm -f msgpack.bin
 [ "$out" = '{"hello":"world"}' ] && echo "ok   msgpack roundtrip" || { echo "FAIL msgpack: $out"; exit 1; }
 check not_found '"status":404'                "$BASE/nowhere"
-check metrics   'nyxj_http_requests_total'    "$BASE/metrics"
+check metrics   'fyxjn_http_requests_total'    "$BASE/metrics"
 check openapi   '"/api/kv/{key}"'             "$BASE/openapi.json"
 check info      '"version":"'                 "$BASE/api/info"
 headers=$(curl -s -D - -o /dev/null -H 'X-Request-Id: smoke-1' "$BASE/api/info")

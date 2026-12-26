@@ -1,4 +1,4 @@
-#include "../../include/nyxj.h"
+#include "../../include/fyxjn.h"
 
 #include <string.h>
 
@@ -11,7 +11,7 @@ typedef struct arena_block {
     unsigned char* data;
 } arena_block;
 
-struct nyxj_arena {
+struct fyxjn_arena {
     arena_block* head;
     size_t block_size;
     size_t used;
@@ -28,14 +28,14 @@ static arena_block* block_new(size_t size) {
     return b;
 }
 
-nyxj_arena* nyxj_arena_create(size_t block_size) {
-    nyxj_arena* a = calloc(1, sizeof(*a));
+fyxjn_arena* fyxjn_arena_create(size_t block_size) {
+    fyxjn_arena* a = calloc(1, sizeof(*a));
     if (!a) return NULL;
     a->block_size = block_size ? block_size : 64 * 1024;
     return a;
 }
 
-void* nyxj_arena_alloc(nyxj_arena* a, size_t size) {
+void* fyxjn_arena_alloc(fyxjn_arena* a, size_t size) {
     if (!a) return NULL;
     size = (size + 15) & ~(size_t)15;
     if (size == 0) size = 16;
@@ -52,15 +52,15 @@ void* nyxj_arena_alloc(nyxj_arena* a, size_t size) {
     return p;
 }
 
-char* nyxj_arena_strndup(nyxj_arena* a, const char* s, size_t len) {
-    char* d = nyxj_arena_alloc(a, len + 1);
+char* fyxjn_arena_strndup(fyxjn_arena* a, const char* s, size_t len) {
+    char* d = fyxjn_arena_alloc(a, len + 1);
     if (!d) return NULL;
     if (len) memcpy(d, s, len);
     d[len] = '\0';
     return d;
 }
 
-void nyxj_arena_reset(nyxj_arena* a) {
+void fyxjn_arena_reset(fyxjn_arena* a) {
     if (!a) return;
     /* Keep the most recent block for reuse, release the others. */
     arena_block* keep = a->head;
@@ -73,9 +73,9 @@ void nyxj_arena_reset(nyxj_arena* a) {
     a->used = 0;
 }
 
-size_t nyxj_arena_used(const nyxj_arena* a) { return a ? a->used : 0; }
+size_t fyxjn_arena_used(const fyxjn_arena* a) { return a ? a->used : 0; }
 
-void nyxj_arena_destroy(nyxj_arena* a) {
+void fyxjn_arena_destroy(fyxjn_arena* a) {
     if (!a) return;
     arena_block* b = a->head;
     while (b) { arena_block* n = b->next; free(b); b = n; }

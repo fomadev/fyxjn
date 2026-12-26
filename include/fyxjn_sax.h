@@ -6,12 +6,12 @@
  * token buffer), whatever the size of the stream: ideal for multi-GB files,
  * sockets and endless IoT sensor feeds (NDJSON with multi_document).
  */
-#ifndef NYXJ_SAX_H
-#define NYXJ_SAX_H
+#ifndef FYXJN_SAX_H
+#define FYXJN_SAX_H
 
 #include <stdint.h>
 
-#include "nyxj.h"
+#include "fyxjn.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -29,29 +29,29 @@ typedef struct {
     bool (*on_bool)(void* user, bool value);
     bool (*on_null)(void* user);
     bool (*on_document_end)(void* user);
-} nyxj_sax_handler;
+} fyxjn_sax_handler;
 
 typedef struct {
-    int max_depth;         /* 0 = NYXJ_DEFAULT_MAX_DEPTH */
+    int max_depth;         /* 0 = FYXJN_DEFAULT_MAX_DEPTH */
     size_t max_token_size; /* Longest string/number in bytes, 0 = 64 KiB */
     size_t max_elements;   /* Items per container, 0 = unlimited */
     bool multi_document;   /* Accept a stream of values (NDJSON, concatenated JSON) */
-} nyxj_sax_options;
+} fyxjn_sax_options;
 
-typedef struct nyxj_sax nyxj_sax;
+typedef struct fyxjn_sax fyxjn_sax;
 
-nyxj_sax*         nyxj_sax_create(const nyxj_sax_handler* handler, void* user, const nyxj_sax_options* opts);
-bool              nyxj_sax_feed(nyxj_sax* sax, const char* data, size_t len);
-bool              nyxj_sax_finish(nyxj_sax* sax);
-const nyxj_error* nyxj_sax_error(const nyxj_sax* sax);
-size_t            nyxj_sax_memory(const nyxj_sax* sax);    /* Constant footprint in bytes */
-uint64_t          nyxj_sax_bytes(const nyxj_sax* sax);     /* Bytes consumed so far */
-uint64_t          nyxj_sax_documents(const nyxj_sax* sax); /* Completed top-level values */
-void              nyxj_sax_reset(nyxj_sax* sax);
-void              nyxj_sax_destroy(nyxj_sax* sax);
+fyxjn_sax*         fyxjn_sax_create(const fyxjn_sax_handler* handler, void* user, const fyxjn_sax_options* opts);
+bool              fyxjn_sax_feed(fyxjn_sax* sax, const char* data, size_t len);
+bool              fyxjn_sax_finish(fyxjn_sax* sax);
+const fyxjn_error* fyxjn_sax_error(const fyxjn_sax* sax);
+size_t            fyxjn_sax_memory(const fyxjn_sax* sax);    /* Constant footprint in bytes */
+uint64_t          fyxjn_sax_bytes(const fyxjn_sax* sax);     /* Bytes consumed so far */
+uint64_t          fyxjn_sax_documents(const fyxjn_sax* sax); /* Completed top-level values */
+void              fyxjn_sax_reset(fyxjn_sax* sax);
+void              fyxjn_sax_destroy(fyxjn_sax* sax);
 
 /* One-shot structural validation without building a tree. */
-bool nyxj_sax_validate(const char* data, size_t len, const nyxj_sax_options* opts, nyxj_error* err);
+bool fyxjn_sax_validate(const char* data, size_t len, const fyxjn_sax_options* opts, fyxjn_error* err);
 
 #ifdef __cplusplus
 }

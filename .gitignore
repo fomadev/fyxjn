@@ -2,8 +2,8 @@
 # Executables (Windows and Unix)
 *.exe
 *.out
-nyxj
-nyxj.exe
+fyxjn
+fyxjn.exe
 
 # Object files and libraries
 *.o
@@ -43,12 +43,12 @@ obj/
 *.gcno
 *.gcov
 
-# === NyxJ build outputs ===
+# === FyxJn build outputs ===
 dist/
 *.sock
 *.pem
 msgpack.bin
-nyxj_test_snapshot.json*
+fyxjn_test_snapshot.json*
 
 # Benchmark datasets (make bench-data)
 bench/data/

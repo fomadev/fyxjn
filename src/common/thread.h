@@ -1,19 +1,19 @@
 /*
  * Internal portable threading primitives (POSIX threads / Win32).
- * Build with -DNYXJ_NO_THREADS (e.g. WebAssembly) to turn them into no-ops.
+ * Build with -DFYXJN_NO_THREADS (e.g. WebAssembly) to turn them into no-ops.
  */
-#ifndef NYXJ_THREAD_H
-#define NYXJ_THREAD_H
+#ifndef FYXJN_THREAD_H
+#define FYXJN_THREAD_H
 
 #include <stdbool.h>
 #include <stdint.h>
 
-#if defined(NYXJ_NO_THREADS)
+#if defined(FYXJN_NO_THREADS)
 
-typedef int nyxj_mutex;
-typedef int nyxj_cond;
-typedef int nyxj_thread;
-#define NYXJ_MUTEX_INITIALIZER 0
+typedef int fyxjn_mutex;
+typedef int fyxjn_cond;
+typedef int fyxjn_thread;
+#define FYXJN_MUTEX_INITIALIZER 0
 
 #elif defined(_WIN32)
 
@@ -21,42 +21,42 @@ typedef int nyxj_thread;
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
-typedef SRWLOCK nyxj_mutex;
-typedef CONDITION_VARIABLE nyxj_cond;
-typedef HANDLE nyxj_thread;
-#define NYXJ_MUTEX_INITIALIZER SRWLOCK_INIT
+typedef SRWLOCK fyxjn_mutex;
+typedef CONDITION_VARIABLE fyxjn_cond;
+typedef HANDLE fyxjn_thread;
+#define FYXJN_MUTEX_INITIALIZER SRWLOCK_INIT
 
 #else
 
 #include <pthread.h>
-typedef pthread_mutex_t nyxj_mutex;
-typedef pthread_cond_t nyxj_cond;
-typedef pthread_t nyxj_thread;
-#define NYXJ_MUTEX_INITIALIZER PTHREAD_MUTEX_INITIALIZER
+typedef pthread_mutex_t fyxjn_mutex;
+typedef pthread_cond_t fyxjn_cond;
+typedef pthread_t fyxjn_thread;
+#define FYXJN_MUTEX_INITIALIZER PTHREAD_MUTEX_INITIALIZER
 
 #endif
 
-typedef void* (*nyxj_thread_fn)(void* arg);
+typedef void* (*fyxjn_thread_fn)(void* arg);
 
-void nyxj_mutex_init(nyxj_mutex* m);
-void nyxj_mutex_lock(nyxj_mutex* m);
-void nyxj_mutex_unlock(nyxj_mutex* m);
-void nyxj_mutex_destroy(nyxj_mutex* m);
+void fyxjn_mutex_init(fyxjn_mutex* m);
+void fyxjn_mutex_lock(fyxjn_mutex* m);
+void fyxjn_mutex_unlock(fyxjn_mutex* m);
+void fyxjn_mutex_destroy(fyxjn_mutex* m);
 
-void nyxj_cond_init(nyxj_cond* c);
-void nyxj_cond_wait(nyxj_cond* c, nyxj_mutex* m);
-bool nyxj_cond_timedwait(nyxj_cond* c, nyxj_mutex* m, unsigned ms); /* false on timeout */
-void nyxj_cond_signal(nyxj_cond* c);
-void nyxj_cond_broadcast(nyxj_cond* c);
-void nyxj_cond_destroy(nyxj_cond* c);
+void fyxjn_cond_init(fyxjn_cond* c);
+void fyxjn_cond_wait(fyxjn_cond* c, fyxjn_mutex* m);
+bool fyxjn_cond_timedwait(fyxjn_cond* c, fyxjn_mutex* m, unsigned ms); /* false on timeout */
+void fyxjn_cond_signal(fyxjn_cond* c);
+void fyxjn_cond_broadcast(fyxjn_cond* c);
+void fyxjn_cond_destroy(fyxjn_cond* c);
 
-bool nyxj_thread_create(nyxj_thread* t, nyxj_thread_fn fn, void* arg);
-void nyxj_thread_join(nyxj_thread t);
+bool fyxjn_thread_create(fyxjn_thread* t, fyxjn_thread_fn fn, void* arg);
+void fyxjn_thread_join(fyxjn_thread t);
 
-int      nyxj_cpu_count(void);
-uint64_t nyxj_now_ms(void);  /* Monotonic milliseconds */
-uint64_t nyxj_now_ns(void);  /* Monotonic nanoseconds */
-uint64_t nyxj_wall_ms(void); /* Unix epoch milliseconds */
-void     nyxj_sleep_ms(unsigned ms);
+int      fyxjn_cpu_count(void);
+uint64_t fyxjn_now_ms(void);  /* Monotonic milliseconds */
+uint64_t fyxjn_now_ns(void);  /* Monotonic nanoseconds */
+uint64_t fyxjn_wall_ms(void); /* Unix epoch milliseconds */
+void     fyxjn_sleep_ms(unsigned ms);
 
 #endif

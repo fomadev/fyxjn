@@ -1,4 +1,4 @@
-#include "../../include/nyxj_patch.h"
+#include "../../include/fyxjn_patch.h"
 #include "../common/buf.h"
 
 #include <stdio.h>
@@ -40,11 +40,11 @@ static bool parse_index(const char* tok, int count, bool allow_end, int* out) {
     return true;
 }
 
-nyxj_value* nyxj_pointer_get(const nyxj_value* root, const char* pointer) {
+fyxjn_value* fyxjn_pointer_get(const fyxjn_value* root, const char* pointer) {
     if (!root || !pointer) return NULL;
-    const nyxj_value* cur = root;
+    const fyxjn_value* cur = root;
     const char* p = pointer;
-    if (!*p) return (nyxj_value*)cur;
+    if (!*p) return (fyxjn_value*)cur;
     size_t cap = strlen(pointer) + 1; /* A token is never longer than the pointer */
     char* tok = malloc(cap);
     if (!tok) return NULL;
@@ -53,9 +53,9 @@ nyxj_value* nyxj_pointer_get(const nyxj_value* root, const char* pointer) {
         bool ok;
         p = next_token(p + 1, tok, cap, &ok);
         if (!ok) { cur = NULL; break; }
-        if (cur->type == NYXJ_OBJECT) {
-            cur = nyxj_get_member(cur, tok);
-        } else if (cur->type == NYXJ_ARRAY) {
+        if (cur->type == FYXJN_OBJECT) {
+            cur = fyxjn_get_member(cur, tok);
+        } else if (cur->type == FYXJN_ARRAY) {
             int idx;
             cur = parse_index(tok, cur->as.array.count, false, &idx) ? cur->as.array.items[idx] : NULL;
         } else {
@@ -63,11 +63,11 @@ nyxj_value* nyxj_pointer_get(const nyxj_value* root, const char* pointer) {
         }
     }
     free(tok);
-    return (nyxj_value*)cur;
+    return (fyxjn_value*)cur;
 }
 
 /* Splits "/a/b/c" into the parent pointer target and the last token. */
-static nyxj_value* resolve_parent(nyxj_value* root, const char* path, char* last, size_t n) {
+static fyxjn_value* resolve_parent(fyxjn_value* root, const char* path, char* last, size_t n) {
     const char* slash = strrchr(path, '/');
     if (!slash) return NULL;
     size_t plen = (size_t)(slash - path);
@@ -75,7 +75,7 @@ static nyxj_value* resolve_parent(nyxj_value* root, const char* path, char* last
     if (!parent_ptr) return NULL;
     memcpy(parent_ptr, path, plen);
     parent_ptr[plen] = '\0';
-    nyxj_value* parent = nyxj_pointer_get(root, parent_ptr);
+    fyxjn_value* parent = fyxjn_pointer_get(root, parent_ptr);
     free(parent_ptr);
     bool ok;
     next_token(slash + 1, last, n, &ok);
@@ -84,153 +84,153 @@ static nyxj_value* resolve_parent(nyxj_value* root, const char* path, char* last
 
 /* --- JSON Patch application --- */
 
-static bool op_add(nyxj_value** doc, const char* path, nyxj_value* val, nyxj_error* err) {
-    if (!*path) { nyxj_free_value(*doc); *doc = val; return true; }
+static bool op_add(fyxjn_value** doc, const char* path, fyxjn_value* val, fyxjn_error* err) {
+    if (!*path) { fyxjn_free_value(*doc); *doc = val; return true; }
     size_t cap = strlen(path) + 1;
     char* last = malloc(cap);
-    nyxj_value* parent = last ? resolve_parent(*doc, path, last, cap) : NULL;
+    fyxjn_value* parent = last ? resolve_parent(*doc, path, last, cap) : NULL;
     bool done = false;
     if (!parent) {
-        nyxj_error_set(err, NYXJ_ERR_PATCH_FAILED, "add: parent of '%s' does not exist", path);
-    } else if (parent->type == NYXJ_OBJECT) {
-        done = nyxj_object_set(parent, last, val);
-        if (!done) nyxj_error_set(err, NYXJ_ERR_OUT_OF_MEMORY, NULL);
-    } else if (parent->type == NYXJ_ARRAY) {
+        fyxjn_error_set(err, FYXJN_ERR_PATCH_FAILED, "add: parent of '%s' does not exist", path);
+    } else if (parent->type == FYXJN_OBJECT) {
+        done = fyxjn_object_set(parent, last, val);
+        if (!done) fyxjn_error_set(err, FYXJN_ERR_OUT_OF_MEMORY, NULL);
+    } else if (parent->type == FYXJN_ARRAY) {
         int idx;
-        done = parse_index(last, parent->as.array.count, true, &idx) && nyxj_array_insert(parent, idx, val);
-        if (!done) nyxj_error_set(err, NYXJ_ERR_PATCH_FAILED, "add: invalid array index in '%s'", path);
+        done = parse_index(last, parent->as.array.count, true, &idx) && fyxjn_array_insert(parent, idx, val);
+        if (!done) fyxjn_error_set(err, FYXJN_ERR_PATCH_FAILED, "add: invalid array index in '%s'", path);
     } else {
-        nyxj_error_set(err, NYXJ_ERR_PATCH_FAILED, "add: cannot add into '%s'", path);
+        fyxjn_error_set(err, FYXJN_ERR_PATCH_FAILED, "add: cannot add into '%s'", path);
     }
     free(last);
-    if (!done) nyxj_free_value(val);
+    if (!done) fyxjn_free_value(val);
     return done;
 }
 
-static nyxj_value* op_detach(nyxj_value* doc, const char* path, nyxj_error* err, const char* opname) {
+static fyxjn_value* op_detach(fyxjn_value* doc, const char* path, fyxjn_error* err, const char* opname) {
     size_t cap = strlen(path) + 1;
     char* last = *path ? malloc(cap) : NULL;
-    nyxj_value* parent = last ? resolve_parent(doc, path, last, cap) : NULL;
-    nyxj_value* out = NULL;
-    if (parent && parent->type == NYXJ_OBJECT) {
-        out = nyxj_object_detach(parent, last);
-    } else if (parent && parent->type == NYXJ_ARRAY) {
+    fyxjn_value* parent = last ? resolve_parent(doc, path, last, cap) : NULL;
+    fyxjn_value* out = NULL;
+    if (parent && parent->type == FYXJN_OBJECT) {
+        out = fyxjn_object_detach(parent, last);
+    } else if (parent && parent->type == FYXJN_ARRAY) {
         int idx;
-        if (parse_index(last, parent->as.array.count, false, &idx)) out = nyxj_array_detach(parent, idx);
+        if (parse_index(last, parent->as.array.count, false, &idx)) out = fyxjn_array_detach(parent, idx);
     }
     free(last);
-    if (!out) nyxj_error_set(err, NYXJ_ERR_PATCH_FAILED, "%s: path '%s' does not exist", opname, path);
+    if (!out) fyxjn_error_set(err, FYXJN_ERR_PATCH_FAILED, "%s: path '%s' does not exist", opname, path);
     return out;
 }
 
-static bool apply_one(nyxj_value** doc, const nyxj_value* op, int index, nyxj_error* err) {
-    const char* name = nyxj_get_string(op, "op");
-    const char* path = nyxj_get_string(op, "path");
+static bool apply_one(fyxjn_value** doc, const fyxjn_value* op, int index, fyxjn_error* err) {
+    const char* name = fyxjn_get_string(op, "op");
+    const char* path = fyxjn_get_string(op, "path");
     if (!name || !path || (*path && *path != '/')) {
-        nyxj_error_set(err, NYXJ_ERR_PATCH_FAILED, "operation %d: missing or invalid 'op'/'path'", index);
+        fyxjn_error_set(err, FYXJN_ERR_PATCH_FAILED, "operation %d: missing or invalid 'op'/'path'", index);
         return false;
     }
-    const nyxj_value* value = nyxj_get_member(op, "value");
-    const char* from = nyxj_get_string(op, "from");
+    const fyxjn_value* value = fyxjn_get_member(op, "value");
+    const char* from = fyxjn_get_string(op, "from");
 
     if (strcmp(name, "add") == 0) {
-        if (!value) { nyxj_error_set(err, NYXJ_ERR_PATCH_FAILED, "operation %d: 'add' requires a value", index); return false; }
-        return op_add(doc, path, nyxj_clone(value), err);
+        if (!value) { fyxjn_error_set(err, FYXJN_ERR_PATCH_FAILED, "operation %d: 'add' requires a value", index); return false; }
+        return op_add(doc, path, fyxjn_clone(value), err);
     }
     if (strcmp(name, "remove") == 0) {
-        nyxj_value* v = op_detach(*doc, path, err, "remove");
-        nyxj_free_value(v);
+        fyxjn_value* v = op_detach(*doc, path, err, "remove");
+        fyxjn_free_value(v);
         return v != NULL;
     }
     if (strcmp(name, "replace") == 0) {
-        if (!value) { nyxj_error_set(err, NYXJ_ERR_PATCH_FAILED, "operation %d: 'replace' requires a value", index); return false; }
-        if (!nyxj_pointer_get(*doc, path)) { nyxj_error_set(err, NYXJ_ERR_PATCH_FAILED, "replace: path '%s' does not exist", path); return false; }
-        if (*path) nyxj_free_value(op_detach(*doc, path, err, "replace"));
-        return op_add(doc, path, nyxj_clone(value), err);
+        if (!value) { fyxjn_error_set(err, FYXJN_ERR_PATCH_FAILED, "operation %d: 'replace' requires a value", index); return false; }
+        if (!fyxjn_pointer_get(*doc, path)) { fyxjn_error_set(err, FYXJN_ERR_PATCH_FAILED, "replace: path '%s' does not exist", path); return false; }
+        if (*path) fyxjn_free_value(op_detach(*doc, path, err, "replace"));
+        return op_add(doc, path, fyxjn_clone(value), err);
     }
     if (strcmp(name, "move") == 0 || strcmp(name, "copy") == 0) {
         bool move = name[0] == 'm';
-        if (!from || (*from && *from != '/')) { nyxj_error_set(err, NYXJ_ERR_PATCH_FAILED, "operation %d: '%s' requires 'from'", index, name); return false; }
+        if (!from || (*from && *from != '/')) { fyxjn_error_set(err, FYXJN_ERR_PATCH_FAILED, "operation %d: '%s' requires 'from'", index, name); return false; }
         if (move && strcmp(from, path) == 0) return true;
         size_t flen = strlen(from);
         if (move && strncmp(path, from, flen) == 0 && path[flen] == '/') {
-            nyxj_error_set(err, NYXJ_ERR_PATCH_FAILED, "move: cannot move '%s' into its own child", from);
+            fyxjn_error_set(err, FYXJN_ERR_PATCH_FAILED, "move: cannot move '%s' into its own child", from);
             return false;
         }
-        nyxj_value* v;
+        fyxjn_value* v;
         if (move) {
             v = *from ? op_detach(*doc, from, err, "move") : NULL;
         } else {
-            const nyxj_value* src = nyxj_pointer_get(*doc, from);
-            v = src ? nyxj_clone(src) : NULL;
-            if (!v) nyxj_error_set(err, NYXJ_ERR_PATCH_FAILED, "copy: path '%s' does not exist", from);
+            const fyxjn_value* src = fyxjn_pointer_get(*doc, from);
+            v = src ? fyxjn_clone(src) : NULL;
+            if (!v) fyxjn_error_set(err, FYXJN_ERR_PATCH_FAILED, "copy: path '%s' does not exist", from);
         }
         if (!v) return false;
         return op_add(doc, path, v, err);
     }
     if (strcmp(name, "test") == 0) {
-        const nyxj_value* cur = nyxj_pointer_get(*doc, path);
-        if (!value || !cur || !nyxj_equals(cur, value)) {
-            nyxj_error_set(err, NYXJ_ERR_TEST_FAILED, "test: value at '%s' does not match", path);
+        const fyxjn_value* cur = fyxjn_pointer_get(*doc, path);
+        if (!value || !cur || !fyxjn_equals(cur, value)) {
+            fyxjn_error_set(err, FYXJN_ERR_TEST_FAILED, "test: value at '%s' does not match", path);
             return false;
         }
         return true;
     }
-    nyxj_error_set(err, NYXJ_ERR_PATCH_FAILED, "operation %d: unknown op '%s'", index, name);
+    fyxjn_error_set(err, FYXJN_ERR_PATCH_FAILED, "operation %d: unknown op '%s'", index, name);
     return false;
 }
 
-bool nyxj_patch_apply(nyxj_value** doc, const nyxj_value* patch, nyxj_error* err) {
-    nyxj_error_clear(err);
-    if (!doc || !*doc || !patch) { nyxj_error_set(err, NYXJ_ERR_NULL_INPUT, NULL); return false; }
-    if (patch->type != NYXJ_ARRAY) { nyxj_error_set(err, NYXJ_ERR_PATCH_FAILED, "patch must be an array of operations"); return false; }
-    nyxj_value* work = nyxj_clone(*doc); /* Atomicity: mutate a copy, swap on success */
-    if (!work) { nyxj_error_set(err, NYXJ_ERR_OUT_OF_MEMORY, NULL); return false; }
+bool fyxjn_patch_apply(fyxjn_value** doc, const fyxjn_value* patch, fyxjn_error* err) {
+    fyxjn_error_clear(err);
+    if (!doc || !*doc || !patch) { fyxjn_error_set(err, FYXJN_ERR_NULL_INPUT, NULL); return false; }
+    if (patch->type != FYXJN_ARRAY) { fyxjn_error_set(err, FYXJN_ERR_PATCH_FAILED, "patch must be an array of operations"); return false; }
+    fyxjn_value* work = fyxjn_clone(*doc); /* Atomicity: mutate a copy, swap on success */
+    if (!work) { fyxjn_error_set(err, FYXJN_ERR_OUT_OF_MEMORY, NULL); return false; }
     for (int i = 0; i < patch->as.array.count; i++) {
         if (!apply_one(&work, patch->as.array.items[i], i, err)) {
-            nyxj_free_value(work);
+            fyxjn_free_value(work);
             return false;
         }
     }
-    nyxj_free_value(*doc);
+    fyxjn_free_value(*doc);
     *doc = work;
     return true;
 }
 
 /* --- Diff --- */
 
-static void push_token(nyxj_buf* path, const char* tok) {
-    nyxj_buf_putc(path, '/');
+static void push_token(fyxjn_buf* path, const char* tok) {
+    fyxjn_buf_putc(path, '/');
     for (const char* p = tok; *p; p++) {
-        if (*p == '~') nyxj_buf_append(path, "~0", 2);
-        else if (*p == '/') nyxj_buf_append(path, "~1", 2);
-        else nyxj_buf_putc(path, *p);
+        if (*p == '~') fyxjn_buf_append(path, "~0", 2);
+        else if (*p == '/') fyxjn_buf_append(path, "~1", 2);
+        else fyxjn_buf_putc(path, *p);
     }
 }
 
-static void emit(nyxj_value* ops, const char* op, const nyxj_buf* path, const nyxj_value* value) {
-    nyxj_value* o = nyxj_new_object();
+static void emit(fyxjn_value* ops, const char* op, const fyxjn_buf* path, const fyxjn_value* value) {
+    fyxjn_value* o = fyxjn_new_object();
     if (!o) return;
-    nyxj_object_set_string(o, "op", op);
-    nyxj_object_set_string(o, "path", path->data ? path->data : "");
-    if (value) nyxj_object_set(o, "value", nyxj_clone(value));
-    nyxj_array_push(ops, o);
+    fyxjn_object_set_string(o, "op", op);
+    fyxjn_object_set_string(o, "path", path->data ? path->data : "");
+    if (value) fyxjn_object_set(o, "value", fyxjn_clone(value));
+    fyxjn_array_push(ops, o);
 }
 
-static void diff_rec(nyxj_value* ops, nyxj_buf* path, const nyxj_value* a, const nyxj_value* b) {
-    if (nyxj_equals(a, b)) return;
+static void diff_rec(fyxjn_value* ops, fyxjn_buf* path, const fyxjn_value* a, const fyxjn_value* b) {
+    if (fyxjn_equals(a, b)) return;
     size_t mark = path->len;
-    if (a->type == NYXJ_OBJECT && b->type == NYXJ_OBJECT) {
-        for (nyxj_pair* p = a->as.object.pairs; p; p = p->next) {
-            if (!nyxj_get_member(b, p->key)) {
+    if (a->type == FYXJN_OBJECT && b->type == FYXJN_OBJECT) {
+        for (fyxjn_pair* p = a->as.object.pairs; p; p = p->next) {
+            if (!fyxjn_get_member(b, p->key)) {
                 push_token(path, p->key);
                 emit(ops, "remove", path, NULL);
                 path->len = mark;
                 if (path->data) path->data[mark] = '\0';
             }
         }
-        for (nyxj_pair* p = b->as.object.pairs; p; p = p->next) {
-            const nyxj_value* av = nyxj_get_member(a, p->key);
+        for (fyxjn_pair* p = b->as.object.pairs; p; p = p->next) {
+            const fyxjn_value* av = fyxjn_get_member(a, p->key);
             push_token(path, p->key);
             if (!av) emit(ops, "add", path, p->value);
             else diff_rec(ops, path, av, p->value);
@@ -239,7 +239,7 @@ static void diff_rec(nyxj_value* ops, nyxj_buf* path, const nyxj_value* a, const
         }
         return;
     }
-    if (a->type == NYXJ_ARRAY && b->type == NYXJ_ARRAY) {
+    if (a->type == FYXJN_ARRAY && b->type == FYXJN_ARRAY) {
         int na = a->as.array.count, nb = b->as.array.count;
         int common = na < nb ? na : nb;
         char idx[16];
@@ -269,58 +269,58 @@ static void diff_rec(nyxj_value* ops, nyxj_buf* path, const nyxj_value* a, const
     emit(ops, "replace", path, b);
 }
 
-nyxj_value* nyxj_diff(const nyxj_value* from, const nyxj_value* to) {
+fyxjn_value* fyxjn_diff(const fyxjn_value* from, const fyxjn_value* to) {
     if (!from || !to) return NULL;
-    nyxj_value* ops = nyxj_new_array();
+    fyxjn_value* ops = fyxjn_new_array();
     if (!ops) return NULL;
-    nyxj_buf path;
-    nyxj_buf_init(&path, 64);
+    fyxjn_buf path;
+    fyxjn_buf_init(&path, 64);
     diff_rec(ops, &path, from, to);
-    nyxj_buf_free(&path);
+    fyxjn_buf_free(&path);
     return ops;
 }
 
 /* --- Merge Patch --- */
 
-nyxj_value* nyxj_merge_patch(nyxj_value* target, const nyxj_value* patch) {
+fyxjn_value* fyxjn_merge_patch(fyxjn_value* target, const fyxjn_value* patch) {
     if (!patch) return target;
-    if (patch->type != NYXJ_OBJECT) {
-        nyxj_free_value(target);
-        return nyxj_clone(patch);
+    if (patch->type != FYXJN_OBJECT) {
+        fyxjn_free_value(target);
+        return fyxjn_clone(patch);
     }
-    if (!target || target->type != NYXJ_OBJECT) {
-        nyxj_free_value(target);
-        target = nyxj_new_object();
+    if (!target || target->type != FYXJN_OBJECT) {
+        fyxjn_free_value(target);
+        target = fyxjn_new_object();
         if (!target) return NULL;
     }
-    for (nyxj_pair* p = patch->as.object.pairs; p; p = p->next) {
-        if (p->value->type == NYXJ_NULL) {
-            nyxj_object_remove(target, p->key);
+    for (fyxjn_pair* p = patch->as.object.pairs; p; p = p->next) {
+        if (p->value->type == FYXJN_NULL) {
+            fyxjn_object_remove(target, p->key);
         } else {
-            nyxj_value* cur = nyxj_object_detach(target, p->key);
-            nyxj_value* merged = nyxj_merge_patch(cur, p->value);
-            if (merged) nyxj_object_set(target, p->key, merged);
+            fyxjn_value* cur = fyxjn_object_detach(target, p->key);
+            fyxjn_value* merged = fyxjn_merge_patch(cur, p->value);
+            if (merged) fyxjn_object_set(target, p->key, merged);
         }
     }
     return target;
 }
 
-nyxj_value* nyxj_merge_diff(const nyxj_value* from, const nyxj_value* to) {
+fyxjn_value* fyxjn_merge_diff(const fyxjn_value* from, const fyxjn_value* to) {
     if (!from || !to) return NULL;
-    if (from->type != NYXJ_OBJECT || to->type != NYXJ_OBJECT) return nyxj_clone(to);
-    nyxj_value* out = nyxj_new_object();
+    if (from->type != FYXJN_OBJECT || to->type != FYXJN_OBJECT) return fyxjn_clone(to);
+    fyxjn_value* out = fyxjn_new_object();
     if (!out) return NULL;
-    for (nyxj_pair* p = from->as.object.pairs; p; p = p->next)
-        if (!nyxj_get_member(to, p->key)) nyxj_object_set_null(out, p->key);
-    for (nyxj_pair* p = to->as.object.pairs; p; p = p->next) {
-        const nyxj_value* old = nyxj_get_member(from, p->key);
+    for (fyxjn_pair* p = from->as.object.pairs; p; p = p->next)
+        if (!fyxjn_get_member(to, p->key)) fyxjn_object_set_null(out, p->key);
+    for (fyxjn_pair* p = to->as.object.pairs; p; p = p->next) {
+        const fyxjn_value* old = fyxjn_get_member(from, p->key);
         if (!old) {
-            nyxj_object_set(out, p->key, nyxj_clone(p->value));
-        } else if (!nyxj_equals(old, p->value)) {
-            if (old->type == NYXJ_OBJECT && p->value->type == NYXJ_OBJECT)
-                nyxj_object_set(out, p->key, nyxj_merge_diff(old, p->value));
+            fyxjn_object_set(out, p->key, fyxjn_clone(p->value));
+        } else if (!fyxjn_equals(old, p->value)) {
+            if (old->type == FYXJN_OBJECT && p->value->type == FYXJN_OBJECT)
+                fyxjn_object_set(out, p->key, fyxjn_merge_diff(old, p->value));
             else
-                nyxj_object_set(out, p->key, nyxj_clone(p->value));
+                fyxjn_object_set(out, p->key, fyxjn_clone(p->value));
         }
     }
     return out;

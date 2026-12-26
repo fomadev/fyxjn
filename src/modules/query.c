@@ -1,4 +1,4 @@
-#include "../../include/nyxj_query.h"
+#include "../../include/fyxjn_query.h"
 #include "../core/internal.h"
 
 #include <ctype.h>
@@ -24,7 +24,7 @@ typedef enum { OPD_LITERAL, OPD_CURRENT, OPD_ROOT } operand_kind;
 
 typedef struct {
     operand_kind kind;
-    nyxj_value* literal;
+    fyxjn_value* literal;
     simple_path path;
 } operand;
 
@@ -51,7 +51,7 @@ typedef struct {
     sel_item* items;
 } qseg;
 
-struct nyxj_compiled_query {
+struct fyxjn_compiled_query {
     int count;
     qseg* segs;
 };
@@ -61,14 +61,14 @@ struct nyxj_compiled_query {
 typedef struct {
     const char* src;
     const char* p;
-    nyxj_error* err;
+    fyxjn_error* err;
     bool failed;
 } qparser;
 
 static bool qfail(qparser* q, const char* what) {
     if (!q->failed) {
         q->failed = true;
-        nyxj_error_set(q->err, NYXJ_ERR_INVALID_QUERY, "%s at position %d", what, (int)(q->p - q->src));
+        fyxjn_error_set(q->err, FYXJN_ERR_INVALID_QUERY, "%s at position %d", what, (int)(q->p - q->src));
         if (q->err) q->err->offset = (size_t)(q->p - q->src);
     }
     return false;
@@ -82,7 +82,7 @@ static char* parse_name(qparser* q) {
     const char* s = q->p;
     while (is_name_char(*q->p)) q->p++;
     if (q->p == s) { qfail(q, "expected a member name"); return NULL; }
-    return nyxj_strndup(s, (size_t)(q->p - s));
+    return fyxjn_strndup(s, (size_t)(q->p - s));
 }
 
 static char* parse_quoted(qparser* q) {
@@ -179,19 +179,19 @@ static bool parse_operand(qparser* q, operand* o) {
     if (*q->p == '\'' || *q->p == '"') {
         char* s = parse_quoted(q);
         if (!s) return false;
-        o->literal = nyxj_new_string(s);
+        o->literal = fyxjn_new_string(s);
         free(s);
         return o->literal != NULL;
     }
-    if (strncmp(q->p, "true", 4) == 0) { q->p += 4; o->literal = nyxj_new_bool(true); return true; }
-    if (strncmp(q->p, "false", 5) == 0) { q->p += 5; o->literal = nyxj_new_bool(false); return true; }
-    if (strncmp(q->p, "null", 4) == 0) { q->p += 4; o->literal = nyxj_new_null(); return true; }
+    if (strncmp(q->p, "true", 4) == 0) { q->p += 4; o->literal = fyxjn_new_bool(true); return true; }
+    if (strncmp(q->p, "false", 5) == 0) { q->p += 5; o->literal = fyxjn_new_bool(false); return true; }
+    if (strncmp(q->p, "null", 4) == 0) { q->p += 4; o->literal = fyxjn_new_null(); return true; }
     if (*q->p == '-' || isdigit((unsigned char)*q->p)) {
         char* end;
         double d = strtod(q->p, &end);
         if (end == q->p) return qfail(q, "invalid number");
         q->p = end;
-        o->literal = nyxj_new_number(d);
+        o->literal = fyxjn_new_number(d);
         return true;
     }
     return qfail(q, "expected an operand");
@@ -201,8 +201,8 @@ static void free_filter(fnode* f) {
     if (!f) return;
     free_filter(f->a);
     free_filter(f->b);
-    nyxj_free_value(f->lhs.literal);
-    nyxj_free_value(f->rhs.literal);
+    fyxjn_free_value(f->lhs.literal);
+    fyxjn_free_value(f->rhs.literal);
     free_simple(&f->lhs.path);
     free_simple(&f->rhs.path);
     free(f);
@@ -374,22 +374,22 @@ static void free_seg(qseg* s) {
     free(s->items);
 }
 
-void nyxj_query_free(nyxj_compiled_query* q) {
+void fyxjn_query_free(fyxjn_compiled_query* q) {
     if (!q) return;
     for (int i = 0; i < q->count; i++) free_seg(&q->segs[i]);
     free(q->segs);
     free(q);
 }
 
-nyxj_compiled_query* nyxj_query_compile(const char* path, nyxj_error* err) {
-    nyxj_error_clear(err);
-    if (!path) { nyxj_error_set(err, NYXJ_ERR_NULL_INPUT, NULL); return NULL; }
+fyxjn_compiled_query* fyxjn_query_compile(const char* path, fyxjn_error* err) {
+    fyxjn_error_clear(err);
+    if (!path) { fyxjn_error_set(err, FYXJN_ERR_NULL_INPUT, NULL); return NULL; }
     qparser q = {path, path, err, false};
-    nyxj_compiled_query* cq = calloc(1, sizeof(*cq));
-    if (!cq) { nyxj_error_set(err, NYXJ_ERR_OUT_OF_MEMORY, NULL); return NULL; }
+    fyxjn_compiled_query* cq = calloc(1, sizeof(*cq));
+    if (!cq) { fyxjn_error_set(err, FYXJN_ERR_OUT_OF_MEMORY, NULL); return NULL; }
     skip_sp(&q);
     if (*q.p == '$') q.p++;
-    else if (*q.p != '.' && *q.p != '[') { qfail(&q, "query must start with '$'"); nyxj_query_free(cq); return NULL; }
+    else if (*q.p != '.' && *q.p != '[') { qfail(&q, "query must start with '$'"); fyxjn_query_free(cq); return NULL; }
     while (*q.p && !q.failed) {
         qseg s;
         memset(&s, 0, sizeof(s));
@@ -420,21 +420,21 @@ nyxj_compiled_query* nyxj_query_compile(const char* path, nyxj_error* err) {
         cq->segs = g;
         cq->segs[cq->count++] = s;
     }
-    if (q.failed) { nyxj_query_free(cq); return NULL; }
+    if (q.failed) { fyxjn_query_free(cq); return NULL; }
     return cq;
 }
 
 /* --- Evaluation --- */
 
 typedef struct {
-    const nyxj_value** items;
+    const fyxjn_value** items;
     size_t count, cap;
 } nodelist;
 
-static bool nl_push(nodelist* l, const nyxj_value* v) {
+static bool nl_push(nodelist* l, const fyxjn_value* v) {
     if (l->count == l->cap) {
         size_t ncap = l->cap ? l->cap * 2 : 16;
-        const nyxj_value** g = realloc((void*)l->items, sizeof(*g) * ncap);
+        const fyxjn_value** g = realloc((void*)l->items, sizeof(*g) * ncap);
         if (!g) return false;
         l->items = g;
         l->cap = ncap;
@@ -443,21 +443,21 @@ static bool nl_push(nodelist* l, const nyxj_value* v) {
     return true;
 }
 
-static const nyxj_value* resolve_simple(const nyxj_value* base, const simple_path* sp) {
-    const nyxj_value* cur = base;
+static const fyxjn_value* resolve_simple(const fyxjn_value* base, const simple_path* sp) {
+    const fyxjn_value* cur = base;
     for (int i = 0; i < sp->count && cur; i++)
-        cur = sp->items[i].is_index ? nyxj_array_get(cur, sp->items[i].index) : nyxj_get_member(cur, sp->items[i].name);
+        cur = sp->items[i].is_index ? fyxjn_array_get(cur, sp->items[i].index) : fyxjn_get_member(cur, sp->items[i].name);
     return cur;
 }
 
-static const nyxj_value* operand_value(const operand* o, const nyxj_value* cur, const nyxj_value* root) {
+static const fyxjn_value* operand_value(const operand* o, const fyxjn_value* cur, const fyxjn_value* root) {
     if (o->kind == OPD_LITERAL) return o->literal;
     return resolve_simple(o->kind == OPD_CURRENT ? cur : root, &o->path);
 }
 
-static bool compare(fop op, const nyxj_value* a, const nyxj_value* b) {
+static bool compare(fop op, const fyxjn_value* a, const fyxjn_value* b) {
     if (!a || !b) return op == OP_NE ? (a != b) : false;
-    if (a->type == NYXJ_NUMBER && b->type == NYXJ_NUMBER) {
+    if (a->type == FYXJN_NUMBER && b->type == FYXJN_NUMBER) {
         double x = a->as.number, y = b->as.number;
         switch (op) {
             case OP_EQ: return x == y;
@@ -468,7 +468,7 @@ static bool compare(fop op, const nyxj_value* a, const nyxj_value* b) {
             case OP_GE: return x >= y;
         }
     }
-    if (a->type == NYXJ_STRING && b->type == NYXJ_STRING) {
+    if (a->type == FYXJN_STRING && b->type == FYXJN_STRING) {
         int c = strcmp(a->as.string, b->as.string);
         switch (op) {
             case OP_EQ: return c == 0;
@@ -479,46 +479,46 @@ static bool compare(fop op, const nyxj_value* a, const nyxj_value* b) {
             case OP_GE: return c >= 0;
         }
     }
-    if (op == OP_EQ) return nyxj_equals(a, b);
-    if (op == OP_NE) return !nyxj_equals(a, b);
+    if (op == OP_EQ) return fyxjn_equals(a, b);
+    if (op == OP_NE) return !fyxjn_equals(a, b);
     return false;
 }
 
-static bool eval_filter(const fnode* f, const nyxj_value* cur, const nyxj_value* root) {
+static bool eval_filter(const fnode* f, const fyxjn_value* cur, const fyxjn_value* root) {
     switch (f->kind) {
         case F_OR: return eval_filter(f->a, cur, root) || eval_filter(f->b, cur, root);
         case F_AND: return eval_filter(f->a, cur, root) && eval_filter(f->b, cur, root);
         case F_NOT: return !eval_filter(f->a, cur, root);
         case F_EXISTS: {
-            const nyxj_value* v = operand_value(&f->lhs, cur, root);
-            return v != NULL && !(v->type == NYXJ_BOOL && !v->as.boolean);
+            const fyxjn_value* v = operand_value(&f->lhs, cur, root);
+            return v != NULL && !(v->type == FYXJN_BOOL && !v->as.boolean);
         }
         case F_CMP: return compare(f->op, operand_value(&f->lhs, cur, root), operand_value(&f->rhs, cur, root));
     }
     return false;
 }
 
-static bool apply_seg(const qseg* s, const nyxj_value* node, const nyxj_value* root, nodelist* out) {
+static bool apply_seg(const qseg* s, const fyxjn_value* node, const fyxjn_value* root, nodelist* out) {
     switch (s->kind) {
         case SEG_CHILD: {
-            const nyxj_value* m = nyxj_get_member(node, s->name);
+            const fyxjn_value* m = fyxjn_get_member(node, s->name);
             return m ? nl_push(out, m) : true;
         }
         case SEG_INDEX: {
-            const nyxj_value* m = nyxj_array_get(node, s->index);
+            const fyxjn_value* m = fyxjn_array_get(node, s->index);
             return m ? nl_push(out, m) : true;
         }
         case SEG_WILDCARD:
-            if (node->type == NYXJ_ARRAY) {
+            if (node->type == FYXJN_ARRAY) {
                 for (int i = 0; i < node->as.array.count; i++)
                     if (!nl_push(out, node->as.array.items[i])) return false;
-            } else if (node->type == NYXJ_OBJECT) {
-                for (nyxj_pair* p = node->as.object.pairs; p; p = p->next)
+            } else if (node->type == FYXJN_OBJECT) {
+                for (fyxjn_pair* p = node->as.object.pairs; p; p = p->next)
                     if (!nl_push(out, p->value)) return false;
             }
             return true;
         case SEG_SLICE: {
-            if (node->type != NYXJ_ARRAY || s->step == 0) return true;
+            if (node->type != FYXJN_ARRAY || s->step == 0) return true;
             int n = node->as.array.count;
             int step = s->step;
             int start = s->has_start ? s->start : (step > 0 ? 0 : n - 1);
@@ -539,19 +539,19 @@ static bool apply_seg(const qseg* s, const nyxj_value* node, const nyxj_value* r
             return true;
         }
         case SEG_FILTER:
-            if (node->type == NYXJ_ARRAY) {
+            if (node->type == FYXJN_ARRAY) {
                 for (int i = 0; i < node->as.array.count; i++)
                     if (eval_filter(s->filter, node->as.array.items[i], root) && !nl_push(out, node->as.array.items[i]))
                         return false;
-            } else if (node->type == NYXJ_OBJECT) {
-                for (nyxj_pair* p = node->as.object.pairs; p; p = p->next)
+            } else if (node->type == FYXJN_OBJECT) {
+                for (fyxjn_pair* p = node->as.object.pairs; p; p = p->next)
                     if (eval_filter(s->filter, p->value, root) && !nl_push(out, p->value)) return false;
             }
             return true;
         case SEG_UNION:
             for (int i = 0; i < s->nitems; i++) {
-                const nyxj_value* m = s->items[i].is_index ? nyxj_array_get(node, s->items[i].index)
-                                                           : nyxj_get_member(node, s->items[i].name);
+                const fyxjn_value* m = s->items[i].is_index ? fyxjn_array_get(node, s->items[i].index)
+                                                           : fyxjn_get_member(node, s->items[i].name);
                 if (m && !nl_push(out, m)) return false;
             }
             return true;
@@ -559,19 +559,19 @@ static bool apply_seg(const qseg* s, const nyxj_value* node, const nyxj_value* r
     return true;
 }
 
-static bool apply_recursive(const qseg* s, const nyxj_value* node, const nyxj_value* root, nodelist* out) {
+static bool apply_recursive(const qseg* s, const fyxjn_value* node, const fyxjn_value* root, nodelist* out) {
     if (!apply_seg(s, node, root, out)) return false;
-    if (node->type == NYXJ_ARRAY) {
+    if (node->type == FYXJN_ARRAY) {
         for (int i = 0; i < node->as.array.count; i++)
             if (!apply_recursive(s, node->as.array.items[i], root, out)) return false;
-    } else if (node->type == NYXJ_OBJECT) {
-        for (nyxj_pair* p = node->as.object.pairs; p; p = p->next)
+    } else if (node->type == FYXJN_OBJECT) {
+        for (fyxjn_pair* p = node->as.object.pairs; p; p = p->next)
             if (!apply_recursive(s, p->value, root, out)) return false;
     }
     return true;
 }
 
-int nyxj_query_exec(const nyxj_compiled_query* q, const nyxj_value* root, nyxj_query_fn fn, void* user) {
+int fyxjn_query_exec(const fyxjn_compiled_query* q, const fyxjn_value* root, fyxjn_query_fn fn, void* user) {
     if (!q || !root) return -1;
     nodelist cur = {0}, next = {0};
     if (!nl_push(&cur, root)) return -1;
@@ -598,44 +598,44 @@ int nyxj_query_exec(const nyxj_compiled_query* q, const nyxj_value* root, nyxj_q
 
 /* --- One-shot helpers --- */
 
-static bool collect_clone(const nyxj_value* m, void* user) {
-    nyxj_value* c = nyxj_clone(m);
-    if (c && !nyxj_array_push((nyxj_value*)user, c)) nyxj_free_value(c);
+static bool collect_clone(const fyxjn_value* m, void* user) {
+    fyxjn_value* c = fyxjn_clone(m);
+    if (c && !fyxjn_array_push((fyxjn_value*)user, c)) fyxjn_free_value(c);
     return true;
 }
 
-static bool take_first(const nyxj_value* m, void* user) {
-    *(const nyxj_value**)user = m;
+static bool take_first(const fyxjn_value* m, void* user) {
+    *(const fyxjn_value**)user = m;
     return false;
 }
 
-nyxj_value* nyxj_query(const nyxj_value* root, const char* path, nyxj_error* err) {
-    nyxj_compiled_query* q = nyxj_query_compile(path, err);
+fyxjn_value* fyxjn_query(const fyxjn_value* root, const char* path, fyxjn_error* err) {
+    fyxjn_compiled_query* q = fyxjn_query_compile(path, err);
     if (!q) return NULL;
-    nyxj_value* out = nyxj_new_array();
-    if (out && nyxj_query_exec(q, root, collect_clone, out) < 0) {
-        nyxj_free_value(out);
+    fyxjn_value* out = fyxjn_new_array();
+    if (out && fyxjn_query_exec(q, root, collect_clone, out) < 0) {
+        fyxjn_free_value(out);
         out = NULL;
-        nyxj_error_set(err, NYXJ_ERR_OUT_OF_MEMORY, NULL);
+        fyxjn_error_set(err, FYXJN_ERR_OUT_OF_MEMORY, NULL);
     }
-    nyxj_query_free(q);
+    fyxjn_query_free(q);
     return out;
 }
 
-const nyxj_value* nyxj_query_first(const nyxj_value* root, const char* path, nyxj_error* err) {
-    nyxj_compiled_query* q = nyxj_query_compile(path, err);
+const fyxjn_value* fyxjn_query_first(const fyxjn_value* root, const char* path, fyxjn_error* err) {
+    fyxjn_compiled_query* q = fyxjn_query_compile(path, err);
     if (!q) return NULL;
-    const nyxj_value* first = NULL;
-    nyxj_query_exec(q, root, take_first, &first);
-    nyxj_query_free(q);
-    if (!first) nyxj_error_set(err, NYXJ_ERR_NOT_FOUND, "no match for '%s'", path);
+    const fyxjn_value* first = NULL;
+    fyxjn_query_exec(q, root, take_first, &first);
+    fyxjn_query_free(q);
+    if (!first) fyxjn_error_set(err, FYXJN_ERR_NOT_FOUND, "no match for '%s'", path);
     return first;
 }
 
-int nyxj_query_count(const nyxj_value* root, const char* path, nyxj_error* err) {
-    nyxj_compiled_query* q = nyxj_query_compile(path, err);
+int fyxjn_query_count(const fyxjn_value* root, const char* path, fyxjn_error* err) {
+    fyxjn_compiled_query* q = fyxjn_query_compile(path, err);
     if (!q) return -1;
-    int n = nyxj_query_exec(q, root, NULL, NULL);
-    nyxj_query_free(q);
+    int n = fyxjn_query_exec(q, root, NULL, NULL);
+    fyxjn_query_free(q);
     return n;
 }

@@ -8,32 +8,32 @@
  *   read by majority vote and repair the corrupted replica in place.
  * - Structural checksums (FNV-1a 64) for integrity verification.
  */
-#ifndef NYXJ_RELIABILITY_H
-#define NYXJ_RELIABILITY_H
+#ifndef FYXJN_RELIABILITY_H
+#define FYXJN_RELIABILITY_H
 
 #include <stdint.h>
 
-#include "nyxj.h"
+#include "fyxjn.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /* Order-sensitive structural checksum of a tree. */
-uint64_t nyxj_checksum(const nyxj_value* v);
+uint64_t fyxjn_checksum(const fyxjn_value* v);
 
-/* Parses twice and compares; fails with NYXJ_ERR_INTEGRITY on mismatch. */
-nyxj_result nyxj_parse_verified(const char* json, size_t len, const nyxj_parse_options* opts);
+/* Parses twice and compares; fails with FYXJN_ERR_INTEGRITY on mismatch. */
+fyxjn_result fyxjn_parse_verified(const char* json, size_t len, const fyxjn_parse_options* opts);
 
 typedef struct {
-    nyxj_value* replica[3];
+    fyxjn_value* replica[3];
     uint64_t repairs; /* Replicas repaired so far */
-} nyxj_tmr;
+} fyxjn_tmr;
 
-nyxj_tmr*         nyxj_tmr_create(const nyxj_value* v);
-const nyxj_value* nyxj_tmr_read(nyxj_tmr* tmr, bool* repaired); /* NULL when no majority exists */
-bool              nyxj_tmr_write(nyxj_tmr* tmr, const nyxj_value* v);
-void              nyxj_tmr_free(nyxj_tmr* tmr);
+fyxjn_tmr*         fyxjn_tmr_create(const fyxjn_value* v);
+const fyxjn_value* fyxjn_tmr_read(fyxjn_tmr* tmr, bool* repaired); /* NULL when no majority exists */
+bool              fyxjn_tmr_write(fyxjn_tmr* tmr, const fyxjn_value* v);
+void              fyxjn_tmr_free(fyxjn_tmr* tmr);
 
 #ifdef __cplusplus
 }

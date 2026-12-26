@@ -1,6 +1,6 @@
 /* Minimal test framework: CHECK records failures and keeps going. */
-#ifndef NYXJ_TEST_H
-#define NYXJ_TEST_H
+#ifndef FYXJN_TEST_H
+#define FYXJN_TEST_H
 
 #include <stdio.h>
 #include <string.h>
